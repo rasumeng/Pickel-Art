@@ -106,7 +106,8 @@ export function ensureCel(doc: PixelDoc, frameId: string, layerId: string): Uint
 
 export function serializeDoc(doc: PixelDoc): SerializedDoc {
   const cels: Record<string, string> = {};
-  for (const [key, buf] of doc.cels) {
+  // Sorted so the same document always serializes to the same JSON.
+  for (const [key, buf] of [...doc.cels].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     // Skip cels that are completely empty to keep files small.
     if (buf.some((v, i) => i % 4 === 3 && v !== 0)) {
       cels[key] = bytesToBase64(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));

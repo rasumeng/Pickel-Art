@@ -1,4 +1,5 @@
 import { colorToRgba, isColor, normalizeColor, type Color } from "./color.ts";
+import { base64ToBytes, bytesToBase64 } from "./base64.ts";
 import { celKey, ensureCel, type Frame, type Layer, type PixelDoc } from "./doc.ts";
 
 /** One pixel write: [x, y, color]. `null` erases to transparent. */
@@ -18,7 +19,11 @@ export type Op =
   | { type: "removeLayer"; layerId: string }
   | { type: "addFrame"; frame: Frame; index?: number; copyFromFrameId?: string }
   | { type: "updateFrame"; frameId: string; patch: Partial<Omit<Frame, "id">> }
-  | { type: "removeFrame"; frameId: string };
+  | { type: "removeFrame"; frameId: string }
+  | { type: "moveLayer"; layerId: string; index: number }
+  | { type: "moveFrame"; frameId: string; index: number }
+  /** Replace a whole cel. `data` is base64 RGBA, or null to clear it. */
+  | { type: "putCel"; frameId: string; layerId: string; data: string | null };
 
 export class OpError extends Error {}
 
@@ -123,9 +128,128 @@ export function applyOp(doc: PixelDoc, op: Op): void {
       for (const l of doc.layers) doc.cels.delete(celKey(op.frameId, l.id));
       return;
     }
+    case "moveLayer": {
+      const layer = findLayer(doc, op.layerId);
+      doc.layers = doc.layers.filter((l) => l !== layer);
+      insertAt(doc.layers, layer, op.index);
+      return;
+    }
+    case "moveFrame": {
+      const frame = findFrame(doc, op.frameId);
+      doc.frames = doc.frames.filter((f) => f !== frame);
+      insertAt(doc.frames, frame, op.index);
+      return;
+    }
+    case "putCel": {
+      findFrame(doc, op.frameId);
+      findLayer(doc, op.layerId);
+      const key = celKey(op.frameId, op.layerId);
+      if (op.data === null) {
+        doc.cels.delete(key);
+        return;
+      }
+      let bytes: Uint8Array;
+      try {
+        bytes = base64ToBytes(op.data);
+      } catch {
+        throw new OpError("Cel data is not valid base64");
+      }
+      if (bytes.length !== doc.width * doc.height * 4) throw new OpError("Cel data has the wrong size");
+      doc.cels.set(key, new Uint8ClampedArray(bytes.buffer));
+      return;
+    }
     default: {
       const never: never = op;
       throw new OpError(`Unknown op ${JSON.stringify(never)}`);
     }
+  }
+}
+
+function celData(doc: PixelDoc, frameId: string, layerId: string): string | null {
+  const cel = doc.cels.get(celKey(frameId, layerId));
+  return cel ? bytesToBase64(new Uint8Array(cel.buffer, cel.byteOffset, cel.byteLength)) : null;
+}
+
+function pixelAt(doc: PixelDoc, frameId: string, layerId: string, x: number, y: number): Color | null {
+  const cel = doc.cels.get(celKey(frameId, layerId));
+  if (!cel) return null;
+  const o = (y * doc.width + x) * 4;
+  if (cel[o + 3] === 0) return null;
+  const h = (n: number) => n.toString(16).padStart(2, "0");
+  return `#${h(cel[o]!)}${h(cel[o + 1]!)}${h(cel[o + 2]!)}${h(cel[o + 3]!)}`;
+}
+
+/**
+ * Ops that undo `op`. Must be called BEFORE `op` is applied, against the
+ * same document. Returns them in the order they should be applied.
+ * Throws OpError if `op` would not apply.
+ */
+export function invertOp(doc: PixelDoc, op: Op): Op[] {
+  switch (op.type) {
+    case "setPixels": {
+      findFrame(doc, op.frameId);
+      findLayer(doc, op.layerId);
+      const seen = new Set<number>();
+      const pixels: PixelWrite[] = [];
+      for (const [x, y] of op.pixels) {
+        const k = y * doc.width + x;
+        if (seen.has(k) || x < 0 || y < 0 || x >= doc.width || y >= doc.height) continue;
+        seen.add(k);
+        pixels.push([x, y, pixelAt(doc, op.frameId, op.layerId, x, y)]);
+      }
+      return [{ type: "setPixels", frameId: op.frameId, layerId: op.layerId, pixels }];
+    }
+    case "rename":
+      return [{ type: "rename", name: doc.name }];
+    case "setPalette":
+      return [{ type: "setPalette", palette: [...doc.palette] }];
+    case "addLayer":
+      return [{ type: "removeLayer", layerId: op.layer.id }];
+    case "updateLayer": {
+      const layer = findLayer(doc, op.layerId);
+      const patch: Partial<Omit<Layer, "id">> = {};
+      if (op.patch.name !== undefined) patch.name = layer.name;
+      if (op.patch.visible !== undefined) patch.visible = layer.visible;
+      if (op.patch.opacity !== undefined) patch.opacity = layer.opacity;
+      return [{ type: "updateLayer", layerId: op.layerId, patch }];
+    }
+    case "removeLayer": {
+      const layer = findLayer(doc, op.layerId);
+      const index = doc.layers.indexOf(layer);
+      const restore: Op[] = [{ type: "addLayer", layer: { ...layer }, index }];
+      for (const f of doc.frames) {
+        const data = celData(doc, f.id, layer.id);
+        if (data) restore.push({ type: "putCel", frameId: f.id, layerId: layer.id, data });
+      }
+      return restore;
+    }
+    case "addFrame":
+      return [{ type: "removeFrame", frameId: op.frame.id }];
+    case "updateFrame": {
+      const frame = findFrame(doc, op.frameId);
+      return [{ type: "updateFrame", frameId: op.frameId, patch: { durationMs: frame.durationMs } }];
+    }
+    case "removeFrame": {
+      const frame = findFrame(doc, op.frameId);
+      const index = doc.frames.indexOf(frame);
+      const restore: Op[] = [{ type: "addFrame", frame: { ...frame }, index }];
+      for (const l of doc.layers) {
+        const data = celData(doc, frame.id, l.id);
+        if (data) restore.push({ type: "putCel", frameId: frame.id, layerId: l.id, data });
+      }
+      return restore;
+    }
+    case "moveLayer": {
+      const layer = findLayer(doc, op.layerId);
+      return [{ type: "moveLayer", layerId: op.layerId, index: doc.layers.indexOf(layer) }];
+    }
+    case "moveFrame": {
+      const frame = findFrame(doc, op.frameId);
+      return [{ type: "moveFrame", frameId: op.frameId, index: doc.frames.indexOf(frame) }];
+    }
+    case "putCel":
+      findFrame(doc, op.frameId);
+      findLayer(doc, op.layerId);
+      return [{ type: "putCel", frameId: op.frameId, layerId: op.layerId, data: celData(doc, op.frameId, op.layerId) }];
   }
 }

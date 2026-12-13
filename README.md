@@ -41,6 +41,18 @@ The server only listens on localhost by default. The easy, secure way in from th
 
 Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; npm start`, then open `http://<pc-ip>:4321` on the iPad.
 
+## Drawing on the iPad
+
+| Gesture | Action |
+| --- | --- |
+| Apple Pencil | Draw with the current tool |
+| One finger | Draws until you use the Pencil, then pans |
+| Two-finger pinch / drag | Zoom and pan |
+| Two-finger tap | Undo |
+| Three-finger tap | Redo |
+
+Keyboard (PC or iPad keyboard): **B** pencil, **E** eraser, **G** fill, **I** picker, **L** line, **U** rectangle, **O** ellipse, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** redo.
+
 ## Scripts
 
 | Command | What it does |
@@ -54,6 +66,6 @@ Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; n
 ## Roadmap
 
 1. ✅ Foundation: monorepo, studio server, live sync, iPad app shell
-2. Drawing tools: fill, line, shapes, picker, undo/redo, zoom/pan, layers and frames UI
+2. ✅ Drawing tools: fill, line, shapes, picker, undo/redo, zoom/pan, layers and frames UI
 3. MCP server so Claude can open projects, draw, and save templates and palettes
 4. Animation preview, onion skin, export to PNG, sprite sheets and GIF

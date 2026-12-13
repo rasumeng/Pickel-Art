@@ -133,19 +133,24 @@ export class SyncClient {
     this.changed();
   }
 
-  /** Apply locally right away, then send to the server. */
-  dispatch(op: Op): void {
-    if (!this.doc) return;
+  /** Apply locally right away, then send to the server. Returns false if the op was invalid. */
+  dispatch(op: Op): boolean {
+    if (!this.doc) return false;
     try {
       applyOp(this.doc, op);
     } catch (err) {
-      this.lastError = (err as Error).message;
-      this.changed();
-      return;
+      this.reportError((err as Error).message);
+      return false;
     }
     if (!this.send({ type: "op", docId: this.doc.id, opId: newId("op"), op })) {
       this.lastError = "Not connected to your PC. That change wasn't saved.";
     }
+    this.changed();
+    return true;
+  }
+
+  reportError(message: string): void {
+    this.lastError = message;
     this.changed();
   }
 
