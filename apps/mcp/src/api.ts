@@ -72,6 +72,12 @@ export class StudioApi {
     return Buffer.from(await res.arrayBuffer());
   }
 
+  async exportDoc(id: string, opts: { format: "png" | "sheet" | "gif"; scale?: number; frameId?: string; columns?: number }) {
+    return (
+      await this.request<{ files: { name: string; path: string; url: string; bytes: number }[] }>("POST", `/docs/${id}/export`, opts)
+    ).files;
+  }
+
   async listTemplates(): Promise<TemplateSummary[]> {
     return (await this.request<{ templates: TemplateSummary[] }>("GET", "/templates")).templates;
   }

@@ -66,11 +66,21 @@ The studio server must be running (`npm start`). Then:
 
 Check it with `/mcp` in Claude Code. Then just ask things like *"look at my Hero project and add a sword on a new layer"* or *"save the top-left 16x16 of Level 1 as a template called grass tile"*.
 
-Tools Claude gets: `list_projects`, `create_project`, `get_project`, `view_canvas` (image + exact pixel grid), `draw_pixels`, `draw_sprite` (ASCII art + color legend), `draw_shape`, `fill_area`, `clear_layer`, `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette`, `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template`.
+Tools Claude gets: `list_projects`, `create_project`, `get_project`, `view_canvas` (image + exact pixel grid), `draw_pixels`, `draw_sprite` (ASCII art + color legend), `draw_shape`, `fill_area`, `clear_layer`, `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette`, `export_art`, `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template`.
 
 Templates are saved as JSON in `Documents\PickelArt\templates`. On the iPad, open the **Templates** tab in the editor to stamp one onto the canvas or save the current frame as a template; the home screen can start a new canvas from any template.
 
 If the studio server runs on a different port, set `PICKEL_URL` (for example `http://127.0.0.1:5000`) in the MCP server's environment.
+
+## Animation and export
+
+- **▷** in the timeline plays the animation using each frame's duration (Space on a keyboard). **🧅** shows the previous and next frames faintly while you draw.
+- **Export** (top right of the editor) saves to `Documents\PickelArt\exports` on your PC, and gives you a link to download it to the iPad too:
+  - **PNG** of the current frame
+  - **GIF**, animated and looping, exact colors, transparent background
+  - **Sprite sheet** PNG plus a JSON file with each frame's rectangle and duration (for game engines)
+- Pick a scale (1x to 16x) so the pixels stay crisp when posted or imported. Re-exporting overwrites the same file names.
+- Claude can export too, with the `export_art` tool.
 
 ## Scripts
 
@@ -87,4 +97,4 @@ If the studio server runs on a different port, set `PICKEL_URL` (for example `ht
 1. ✅ Foundation: monorepo, studio server, live sync, iPad app shell
 2. ✅ Drawing tools: fill, line, shapes, picker, undo/redo, zoom/pan, layers and frames UI
 3. ✅ MCP server so Claude can open projects, draw, and save templates and palettes
-4. Animation preview, onion skin, export to PNG, sprite sheets and GIF
+4. ✅ Animation preview, onion skin, export to PNG, sprite sheets and GIF

@@ -5,6 +5,7 @@ import { useSync } from "../useSync.ts";
 import { LayersPanel } from "./LayersPanel.tsx";
 import { Stage, type Tool } from "./Stage.tsx";
 import { TemplatesPanel } from "./TemplatesPanel.tsx";
+import { ExportDialog } from "./ExportDialog.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { TOOL_KEYS, Toolbar } from "./Toolbar.tsx";
 
@@ -20,6 +21,10 @@ export function Editor() {
   const [framePick, setFrameId] = useState<string | null>(null);
   const [panel, setPanel] = useState<"layers" | "templates">("layers");
   const [stamp, setStamp] = useState<Template | null>(null);
+  const [onionSkin, setOnionSkin] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playIndex, setPlayIndex] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   // Undo history is per document and per device.
   const history = useMemo(() => new History(sync), [sync, doc?.id]);
@@ -28,6 +33,14 @@ export function Editor() {
   const layerId =
     doc && layerPick && doc.layers.some((l) => l.id === layerPick) ? layerPick : doc?.layers[doc.layers.length - 1]?.id;
   const frameId = doc && framePick && doc.frames.some((f) => f.id === framePick) ? framePick : doc?.frames[0]?.id;
+
+  // Playback: step through frames using each frame's duration.
+  useEffect(() => {
+    if (!playing || !doc || doc.frames.length < 2) return;
+    const frame = doc.frames[playIndex % doc.frames.length]!;
+    const t = setTimeout(() => setPlayIndex((i) => (i + 1) % doc.frames.length), frame.durationMs);
+    return () => clearTimeout(t);
+  }, [playing, playIndex, doc, sync.revision]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,6 +53,9 @@ export function Editor() {
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         history.redo();
+      } else if (!mod && e.key === " ") {
+        e.preventDefault();
+        setPlaying((p) => !p);
       } else if (!mod && TOOL_KEYS[e.key.toLowerCase()]) {
         setTool(TOOL_KEYS[e.key.toLowerCase()]!);
       }
@@ -52,8 +68,14 @@ export function Editor() {
     return <div className="center muted">{sync.state === "online" ? "Loading…" : "Waiting for your PC…"}</div>;
   }
 
+  const shownFrameId = playing && doc.frames.length > 1 ? doc.frames[playIndex % doc.frames.length]!.id : frameId;
+
   return (
     <div className="editor">
+      <button className="export-button primary" onClick={() => setExporting(true)}>
+        Export
+      </button>
+      {exporting && <ExportDialog doc={doc} frameId={frameId} onClose={() => setExporting(false)} />}
       <Toolbar
         doc={doc}
         tool={tool}
@@ -73,7 +95,7 @@ export function Editor() {
       <Stage
         doc={doc}
         revision={sync.revision}
-        frameId={frameId}
+        frameId={shownFrameId}
         layerId={layerId}
         tool={tool}
         color={color}
@@ -82,6 +104,8 @@ export function Editor() {
         history={history}
         fitKey={fitKey}
         stamp={stamp}
+        onionSkin={onionSkin}
+        readOnly={playing}
         onPickColor={setColor}
       />
       <aside className="side-panel">
@@ -107,7 +131,23 @@ export function Editor() {
           />
         )}
       </aside>
-      <Timeline doc={doc} revision={sync.revision} frameId={frameId} setFrameId={setFrameId} history={history} />
+      <Timeline
+        doc={doc}
+        revision={sync.revision}
+        frameId={shownFrameId}
+        setFrameId={(id) => {
+          setPlaying(false);
+          setFrameId(id);
+        }}
+        history={history}
+        playing={playing}
+        setPlaying={(p) => {
+          if (p) setPlayIndex(Math.max(0, doc.frames.findIndex((f) => f.id === frameId)));
+          setPlaying(p);
+        }}
+        onionSkin={onionSkin}
+        setOnionSkin={setOnionSkin}
+      />
     </div>
   );
 }

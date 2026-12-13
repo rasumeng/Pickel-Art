@@ -9,6 +9,7 @@ import { createHttpServer } from "../src/http.ts";
 import { Hub } from "../src/hub.ts";
 import { DocStore } from "../src/store.ts";
 import { TemplateStore } from "../src/templates.ts";
+import { Exporter } from "../src/exporter.ts";
 
 let dir: string;
 let base: string;
@@ -20,7 +21,7 @@ beforeEach(async () => {
   store = new DocStore(dir, 10);
   await store.init();
   const hub = new Hub(store);
-  const server = createHttpServer({ host: "127.0.0.1", port: 0, dataDir: dir, webDist: path.join(dir, "none") }, store, hub, new TemplateStore(path.join(dir, "templates")));
+  const server = createHttpServer({ host: "127.0.0.1", port: 0, dataDir: dir, webDist: path.join(dir, "none") }, store, hub, new TemplateStore(path.join(dir, "templates")), new Exporter(path.join(dir, "exports")));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   close = async () => {

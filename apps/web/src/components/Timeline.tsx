@@ -9,6 +9,10 @@ interface Props {
   frameId: string;
   setFrameId: (id: string) => void;
   history: History;
+  playing: boolean;
+  setPlaying: (p: boolean) => void;
+  onionSkin: boolean;
+  setOnionSkin: (o: boolean) => void;
 }
 
 function FrameThumb({ doc, frameId, revision }: { doc: PixelDoc; frameId: string; revision: number }) {
@@ -19,7 +23,8 @@ function FrameThumb({ doc, frameId, revision }: { doc: PixelDoc; frameId: string
   return <canvas ref={ref} className="thumb" />;
 }
 
-export function Timeline({ doc, revision, frameId, setFrameId, history }: Props) {
+export function Timeline(props: Props) {
+  const { doc, revision, frameId, setFrameId, history, playing, setPlaying, onionSkin, setOnionSkin } = props;
   const index = doc.frames.findIndex((f) => f.id === frameId);
   const active = doc.frames[index];
 
@@ -46,10 +51,21 @@ export function Timeline({ doc, revision, frameId, setFrameId, history }: Props)
   return (
     <footer className="timeline">
       <div className="panel-actions">
+        <button
+          className={playing ? "selected" : ""}
+          disabled={doc.frames.length < 2}
+          onClick={() => setPlaying(!playing)}
+          title={playing ? "Stop" : "Play animation"}
+        >
+          {playing ? "■" : "▷"}
+        </button>
+        <button className={onionSkin ? "selected" : ""} onClick={() => setOnionSkin(!onionSkin)} title="Onion skin">
+          🧅
+        </button>
         <button onClick={() => add(false)} title="New blank frame">＋</button>
         <button onClick={() => add(true)} title="Duplicate frame">⧉</button>
-        <button onClick={() => move(-1)} disabled={index <= 0} title="Move left">◀</button>
-        <button onClick={() => move(1)} disabled={index >= doc.frames.length - 1} title="Move right">▶</button>
+        <button onClick={() => move(-1)} disabled={index <= 0} title="Move frame left">‹</button>
+        <button onClick={() => move(1)} disabled={index >= doc.frames.length - 1} title="Move frame right">›</button>
         <button onClick={remove} disabled={doc.frames.length <= 1} title="Delete frame">🗑</button>
         {active && (
           <label className="duration" title="How long this frame shows">

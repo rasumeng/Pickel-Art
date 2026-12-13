@@ -33,6 +33,10 @@ interface Props {
   fitKey: number;
   /** Template placed by the stamp tool. */
   stamp: Template | null;
+  /** Show neighboring frames faintly behind the current one. */
+  onionSkin: boolean;
+  /** Playback in progress: show only, no drawing. */
+  readOnly: boolean;
   onPickColor: (color: Color) => void;
 }
 
@@ -93,7 +97,7 @@ function checker(): HTMLCanvasElement {
  * undoes, three-finger tap redoes.
  */
 export function Stage(props: Props) {
-  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, fitKey, stamp, onPickColor } = props;
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, fitKey, stamp, onionSkin, readOnly, onPickColor } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
@@ -154,6 +158,20 @@ export function Stage(props: Props) {
     ctx.fillRect(0, 0, doc.width, doc.height);
     ctx.restore();
 
+    if (onionSkin && !readOnly) {
+      const i = doc.frames.findIndex((f) => f.id === frameId);
+      const neighbors: [string | undefined, number][] = [
+        [doc.frames[i - 1]?.id, 0.3],
+        [doc.frames[i + 1]?.id, 0.15],
+      ];
+      for (const [id, alpha] of neighbors) {
+        if (!id) continue;
+        compositeFrame(doc, id, frameCanvas.current);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(frameCanvas.current, 0, 0, w, h);
+      }
+      ctx.globalAlpha = 1;
+    }
     compositeFrame(doc, frameId, frameCanvas.current);
     ctx.drawImage(frameCanvas.current, 0, 0, w, h);
 
@@ -179,7 +197,7 @@ export function Stage(props: Props) {
       }
       ctx.stroke();
     }
-  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid]);
+  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, onionSkin, readOnly]);
 
   // ---- Coordinates ---------------------------------------------------------
   function stageCenter() {
@@ -402,7 +420,7 @@ export function Stage(props: Props) {
         return;
       }
     }
-    if (drawing.current) return; // already drawing with another pointer
+    if (drawing.current || live.current.readOnly) return;
     startDraw(e);
   }
 

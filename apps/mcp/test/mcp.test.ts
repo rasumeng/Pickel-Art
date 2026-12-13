@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +9,7 @@ import { createHttpServer } from "../../server/src/http.ts";
 import { Hub } from "../../server/src/hub.ts";
 import { DocStore } from "../../server/src/store.ts";
 import { TemplateStore } from "../../server/src/templates.ts";
+import { Exporter } from "../../server/src/exporter.ts";
 import { StudioApi } from "../src/api.ts";
 import { createServer } from "../src/server.ts";
 
@@ -21,7 +22,7 @@ beforeAll(async () => {
   const store = new DocStore(dir, 10);
   await store.init();
   const hub = new Hub(store);
-  const http = createHttpServer({ host: "127.0.0.1", port: 0, dataDir: dir, webDist: dir }, store, hub, new TemplateStore(path.join(dir, "templates")));
+  const http = createHttpServer({ host: "127.0.0.1", port: 0, dataDir: dir, webDist: dir }, store, hub, new TemplateStore(path.join(dir, "templates")), new Exporter(path.join(dir, "exports")));
   await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
   const api = new StudioApi(`http://127.0.0.1:${(http.address() as AddressInfo).port}`);
 
@@ -98,5 +99,21 @@ describe("pickel-art MCP server", () => {
 
     const fromTemplate = await call("create_project", { name: "Gem copy", template: "Gem Badge" });
     expect(fromTemplate.text).toContain("3x3");
+  });
+
+  it("exports png, gif and sprite sheets to the exports folder", async () => {
+    const gif = await call("export_art", { project: "Hero", format: "gif", scale: 2 });
+    expect(gif.isError).toBeFalsy();
+    expect(gif.text).toContain(path.join(dir, "exports", "hero-2x.gif"));
+    const sheet = await call("export_art", { project: "Hero", format: "sheet" });
+    expect(sheet.isError).toBeFalsy();
+    expect(sheet.text).toContain("hero-sheet.png");
+    expect(sheet.text).toContain("hero-sheet.json");
+    const png = await call("export_art", { project: "Hero", format: "png", frame: 2, scale: 4 });
+    expect(png.isError).toBeFalsy();
+    expect(png.text).toContain("hero-frame2-4x.png");
+    expect((await readdir(path.join(dir, "exports"))).sort()).toEqual(
+      ["hero-2x.gif", "hero-frame2-4x.png", "hero-sheet.json", "hero-sheet.png"],
+    );
   });
 });

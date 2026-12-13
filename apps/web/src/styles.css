@@ -211,3 +211,26 @@ input {
 .save-template input[type="checkbox"] { width: auto; }
 .section-title { margin: 0; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .template-card { text-align: left; align-items: flex-start; border: none; }
+
+.editor { position: relative; }
+.export-button { position: absolute; top: 8px; right: 200px; z-index: 5; padding: 6px 14px; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 20; }
+.modal { width: min(560px, 92vw); max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.modal h2 { margin: 0; font-size: 20px; }
+.choice-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.choice-row button { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input { width: 100px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.export-results { display: flex; flex-direction: column; gap: 10px; }
+.export-file { display: flex; gap: 12px; align-items: center; background: var(--bg); border-radius: 10px; padding: 10px; }
+.export-file img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(#2c2e44 0% 25%, #3a3d55 0% 50%) 0 0 / 8px 8px;
+  border-radius: 6px;
+}
+.export-file a { color: var(--accent); font-size: 14px; }
+.export-file .small { word-break: break-all; }

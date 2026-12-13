@@ -1,4 +1,5 @@
 import { loadConfig } from "./config.ts";
+import { Exporter } from "./exporter.ts";
 import { createHttpServer } from "./http.ts";
 import { Hub } from "./hub.ts";
 import { DocStore } from "./store.ts";
@@ -10,7 +11,8 @@ const store = new DocStore(config.dataDir);
 await store.init();
 const hub = new Hub(store);
 const templates = new TemplateStore(path.join(config.dataDir, "templates"));
-const server = createHttpServer(config, store, hub, templates);
+const exporter = new Exporter(path.join(config.dataDir, "exports"));
+const server = createHttpServer(config, store, hub, templates, exporter);
 
 server.listen(config.port, config.host, () => {
   console.log(`Pickel Art studio server on http://${config.host}:${config.port}`);

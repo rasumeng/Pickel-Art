@@ -425,6 +425,33 @@ export function createServer(api = new StudioApi()): McpServer {
     }),
   );
 
+  // ---- export --------------------------------------------------------------
+  server.registerTool(
+    "export_art",
+    {
+      title: "Export art",
+      description:
+        "Export a project to files on the user's PC (Documents\\PickelArt\\exports): a PNG of one frame, an animated GIF, or a sprite sheet PNG + JSON frame data. Re-exporting overwrites the same files.",
+      inputSchema: {
+        project: projectArg,
+        format: z.enum(["png", "gif", "sheet"]),
+        scale: z.number().int().min(1).max(32).optional().describe("Pixel scale. Default 1 (sheet), 8 (png/gif)"),
+        frame: frameArg.describe("For png: which frame. Default 1"),
+        columns: z.number().int().min(1).optional().describe("For sheet: frames per row"),
+      },
+    },
+    safe(async ({ project, format, scale, frame, columns }) => {
+      const doc = await resolveDoc(project);
+      const files = await api.exportDoc(doc.id, {
+        format,
+        scale: scale ?? (format === "sheet" ? 1 : 8),
+        frameId: format === "png" ? resolveFrame(doc, frame).id : undefined,
+        columns,
+      });
+      return text(`Exported:\n${files.map((f) => `- ${f.path} (${f.bytes} bytes)`).join("\n")}`);
+    }),
+  );
+
   // ---- templates -----------------------------------------------------------
   server.registerTool(
     "save_template",

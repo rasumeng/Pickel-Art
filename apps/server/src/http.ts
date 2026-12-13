@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { base64ToBytes, compositeRgba, OpError, serializeDoc, stampOps, type Op, type StampInput } from "@pickel/shared";
 import type { Config } from "./config.ts";
+import type { ExportOptions, Exporter } from "./exporter.ts";
 import type { Hub } from "./hub.ts";
 import { SERVER_VERSION } from "./hub.ts";
 import { encodePng } from "./png.ts";
@@ -21,6 +22,7 @@ const MIME: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json",
   ".png": "image/png",
+  ".gif": "image/gif",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
 };
@@ -51,7 +53,13 @@ async function readJson(req: http.IncomingMessage, limit = 8 * 1024 * 1024): Pro
   }
 }
 
-export function createHttpServer(config: Config, store: DocStore, hub: Hub, templates: TemplateStore): http.Server {
+export function createHttpServer(
+  config: Config,
+  store: DocStore,
+  hub: Hub,
+  templates: TemplateStore,
+  exporter: Exporter,
+): http.Server {
   const server = http.createServer((req, res) => {
     handle(req, res).catch((err) => {
       if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
@@ -135,6 +143,25 @@ export function createHttpServer(config: Config, store: DocStore, hub: Hub, temp
         const png = encodePng(compositeRgba(doc, frameId, layers), doc.width, doc.height, scale);
         res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
         return void res.end(png);
+      }
+
+      case "POST /docs/:/export": {
+        const b = await body<ExportOptions>();
+        const files = await exporter.export(await store.get(id!), b);
+        return sendJson(res, 200, { files });
+      }
+
+      case "GET /exports/:": {
+        const file = exporter.fileFor(id!);
+        const stat = await fs.stat(file).catch(() => null);
+        if (!stat) throw new NotFoundError(`No export named ${id}`);
+        res.writeHead(200, {
+          "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+          "content-disposition": url.searchParams.has("inline") ? "inline" : `attachment; filename="${id}"`,
+          "cache-control": "no-store",
+        });
+        createReadStream(file).pipe(res);
+        return;
       }
 
       case "GET /templates":
