@@ -73,3 +73,7 @@ It runs in a desktop browser too. To put it on an iPad, connect Claude or learn 
 ## Credits
 
 Made by [Robert Asumeng](https://github.com/rasumeng), built with [Claude Code](https://claude.com/claude-code). Icons are [Lucide](https://lucide.dev). Type is [Jersey 10](https://fonts.google.com/specimen/Jersey+10) and [Familjen Grotesk](https://fonts.google.com/specimen/Familjen+Grotesk).
+
+## License
+
+[MIT](LICENSE)
