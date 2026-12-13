@@ -1,5 +1,5 @@
 import type { Color, Template } from "@pickel/shared";
-import { Download } from "lucide-react";
+import { Download, PanelBottom, PanelRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { History } from "../history.ts";
 import { useSync } from "../useSync.ts";
@@ -11,6 +11,7 @@ import { Timeline } from "./Timeline.tsx";
 import { TOOL_KEYS, Toolbar } from "./Toolbar.tsx";
 
 const BACKDROP_KEY = "pickel-backdrop";
+const HIDDEN_KEY = "pickel-hidden-panels";
 
 export function Editor() {
   const sync = useSync();
@@ -20,6 +21,8 @@ export function Editor() {
   const [filled, setFilled] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [lightBackdrop, setLightBackdrop] = useState(() => localStorage.getItem(BACKDROP_KEY) === "light");
+  /** Panels put away to give the canvas more room: "side", "timeline" or both. */
+  const [hidden, setHidden] = useState(() => (localStorage.getItem(HIDDEN_KEY) ?? "").split(",").filter(Boolean));
   const [layerPick, setLayerId] = useState<string | null>(null);
   const [framePick, setFrameId] = useState<string | null>(null);
   const [panel, setPanel] = useState<"layers" | "templates">("layers");
@@ -36,6 +39,14 @@ export function Editor() {
   const layerId =
     doc && layerPick && doc.layers.some((l) => l.id === layerPick) ? layerPick : doc?.layers[doc.layers.length - 1]?.id;
   const frameId = doc && framePick && doc.frames.some((f) => f.id === framePick) ? framePick : doc?.frames[0]?.id;
+
+  // Hold on to the layer we start on, so one Claude adds on top later doesn't catch our strokes.
+  useEffect(() => {
+    if (layerId) setLayerId(layerId);
+  }, [layerId]);
+
+  useEffect(() => localStorage.setItem(HIDDEN_KEY, hidden.join()), [hidden]);
+  const toggle = (name: string) => setHidden((h) => (h.includes(name) ? h.filter((n) => n !== name) : [...h, name]));
 
   // Playback: step through frames using each frame's duration.
   useEffect(() => {
@@ -59,6 +70,8 @@ export function Editor() {
       } else if (!mod && e.key === " ") {
         e.preventDefault();
         setPlaying((p) => !p);
+      } else if (!mod && e.key.toLowerCase() === "f") {
+        setHidden((h) => (h.length ? [] : ["side", "timeline"]));
       } else if (!mod && TOOL_KEYS[e.key.toLowerCase()]) {
         setTool(TOOL_KEYS[e.key.toLowerCase()]!);
       }
@@ -111,8 +124,25 @@ export function Editor() {
         onionSkin={onionSkin}
         readOnly={playing}
         onPickColor={setColor}
-      />
-      <aside className="side-panel">
+      >
+        <button
+          className={hidden.includes("side") ? "" : "selected"}
+          aria-pressed={!hidden.includes("side")}
+          onClick={() => toggle("side")}
+          title="Layers and templates panel (F for both panels)"
+        >
+          <PanelRight />
+        </button>
+        <button
+          className={hidden.includes("timeline") ? "" : "selected"}
+          aria-pressed={!hidden.includes("timeline")}
+          onClick={() => toggle("timeline")}
+          title="Timeline (F for both panels)"
+        >
+          <PanelBottom />
+        </button>
+      </Stage>
+      {!hidden.includes("side") && <aside className="side-panel">
         <button className="primary" onClick={() => setExporting(true)}>
           <Download /> Export
         </button>
@@ -137,8 +167,8 @@ export function Editor() {
             }}
           />
         )}
-      </aside>
-      <Timeline
+      </aside>}
+      {!hidden.includes("timeline") && <Timeline
         doc={doc}
         revision={sync.revision}
         frameId={shownFrameId}
@@ -154,7 +184,7 @@ export function Editor() {
         }}
         onionSkin={onionSkin}
         setOnionSkin={setOnionSkin}
-      />
+      />}
     </div>
   );
 }

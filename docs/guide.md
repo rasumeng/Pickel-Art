@@ -54,9 +54,9 @@ Each project is a real folder on your PC, with one file per canvas: `Documents\P
 | Two-finger tap | Undo |
 | Three-finger tap | Redo |
 
-The half-filled circle in the toolbar switches the transparency checkerboard between dark and light, remembered per device. The zoom percentage in the corner of the canvas fits the art back to the screen. Tap a sheet in the layer stack, or its name in the list, to draw on that layer.
+The half-filled circle in the toolbar switches the transparency checkerboard between dark and light, remembered per device. The zoom percentage in the corner of the canvas fits the art back to the screen. The two panel buttons next to it put away the layers panel and the timeline to give the canvas more room, also remembered per device. Tap a sheet in the layer stack, or its name in the list, to draw on that layer.
 
-Keyboard (PC or iPad keyboard): **B** pencil, **E** eraser, **G** fill, **I** picker, **L** line, **U** rectangle, **O** ellipse, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** redo, **Space** play.
+Keyboard (PC or iPad keyboard): **B** pencil, **E** eraser, **G** fill, **I** picker, **L** line, **U** rectangle, **O** ellipse, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** redo, **Space** play, **F** hide or show both panels.
 
 ## Drawing with Claude
 

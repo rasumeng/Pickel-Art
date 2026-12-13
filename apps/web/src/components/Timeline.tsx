@@ -97,7 +97,7 @@ export function Timeline(props: Props) {
             onClick={() => setFrameId(f.id)}
           >
             <FrameThumb doc={doc} frameId={f.id} revision={revision} />
-            <span className="small">{i + 1}</span>
+            <span className="frame-number">{i + 1}</span>
           </button>
         ))}
       </div>
