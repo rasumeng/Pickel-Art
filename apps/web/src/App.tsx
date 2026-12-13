@@ -13,7 +13,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <button className="brand" onClick={() => (location.hash = "")}>
-          🥒 Pickel Art
+          <img src="/icon-192.png" alt="" /> Pickel Art
         </button>
         <span className="title">{sync.doc?.name ?? ""}</span>
         <StatusPill state={sync.state} />

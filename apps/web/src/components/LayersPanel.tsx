@@ -1,4 +1,5 @@
 import { newId, type PixelDoc } from "@pickel/shared";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, TextCursorInput, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { History } from "../history.ts";
 
@@ -39,7 +40,7 @@ export function LayersPanel({ doc, layerId, setLayerId, history }: Props) {
         {[...doc.layers].reverse().map((layer) => (
           <div
             key={layer.id}
-            className={`layer-row ${layer.id === layerId ? "selected" : ""}`}
+            className={`layer-row ${layer.id === layerId ? "selected" : ""} ${layer.visible ? "" : "hidden-layer"}`}
             onClick={() => setLayerId(layer.id)}
             onDoubleClick={() => setRenaming(layer.id)}
           >
@@ -51,7 +52,7 @@ export function LayersPanel({ doc, layerId, setLayerId, history }: Props) {
                 history.do({ type: "updateLayer", layerId: layer.id, patch: { visible: !layer.visible } });
               }}
             >
-              {layer.visible ? "👁" : "—"}
+              {layer.visible ? <Eye /> : <EyeOff />}
             </button>
             {renaming === layer.id ? (
               <input
@@ -85,11 +86,11 @@ export function LayersPanel({ doc, layerId, setLayerId, history }: Props) {
         </label>
       )}
       <div className="panel-actions">
-        <button onClick={addLayer} title="New layer">＋</button>
-        <button onClick={() => move(1)} disabled={index >= doc.layers.length - 1} title="Move up">▲</button>
-        <button onClick={() => move(-1)} disabled={index <= 0} title="Move down">▼</button>
-        <button onClick={() => active && setRenaming(active.id)} title="Rename">✎</button>
-        <button onClick={removeLayer} disabled={doc.layers.length <= 1} title="Delete layer">🗑</button>
+        <button onClick={addLayer} title="New layer"><Plus /></button>
+        <button onClick={() => move(1)} disabled={index >= doc.layers.length - 1} title="Move up"><ArrowUp /></button>
+        <button onClick={() => move(-1)} disabled={index <= 0} title="Move down"><ArrowDown /></button>
+        <button onClick={() => active && setRenaming(active.id)} title="Rename"><TextCursorInput /></button>
+        <button onClick={removeLayer} disabled={doc.layers.length <= 1} title="Delete layer"><Trash2 /></button>
       </div>
     </>
   );

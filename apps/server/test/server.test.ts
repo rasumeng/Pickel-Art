@@ -77,6 +77,17 @@ describe("studio server", () => {
     expect(res.status).toBe(400);
   });
 
+  it("serves a project preview from its first frame", async () => {
+    const doc = await createDoc();
+    const png = async (name: string) => {
+      const res = await fetch(`${base}/api/docs/${doc.id}/frames/${name}.png`);
+      return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+    };
+    expect(await png("first")).toEqual(await png(doc.frames[0]!.id));
+    expect((await png("first")).status).toBe(200);
+    expect((await png("nope")).status).toBe(404);
+  });
+
   it("broadcasts REST ops live to subscribed sockets", async () => {
     const doc = await createDoc();
     const { ws, next } = await connect();

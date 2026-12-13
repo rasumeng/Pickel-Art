@@ -40,7 +40,7 @@ export function TemplatesPanel({ doc, frameId, selected, onSelect }: Props) {
     <div className="templates-panel">
       <p className="muted small">Tap a template, then tap the canvas to stamp it. Claude can save and use these too.</p>
       <div className="template-grid">
-        {sync.templates.length === 0 && <p className="muted small">No templates yet.</p>}
+        {sync.templates.length === 0 && <p className="muted small">No templates yet</p>}
         {sync.templates.map((t) => (
           <button
             key={t.slug}
@@ -67,7 +67,7 @@ export function TemplatesPanel({ doc, frameId, selected, onSelect }: Props) {
         </div>
       ) : (
         <button disabled={busy} onClick={() => setNaming(true)}>
-          Save frame as template
+          Save as template
         </button>
       )}
     </div>

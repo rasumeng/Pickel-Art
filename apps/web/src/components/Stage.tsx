@@ -13,6 +13,7 @@ import {
   type PixelWrite,
   type Point,
 } from "@pickel/shared";
+import { Maximize } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { History } from "../history.ts";
 import { compositeFrame } from "../render.ts";
@@ -29,8 +30,8 @@ interface Props {
   filled: boolean;
   showGrid: boolean;
   history: History;
-  /** Changing this resets zoom/pan to fit. */
-  fitKey: number;
+  /** Which transparency checkerboard to draw; colors come from styles.css. */
+  lightBackdrop: boolean;
   /** Template placed by the stamp tool. */
   stamp: Template | null;
   /** Show neighboring frames faintly behind the current one. */
@@ -77,18 +78,19 @@ const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 24;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
-let checkerCanvas: HTMLCanvasElement | null = null;
-function checker(): HTMLCanvasElement {
-  if (checkerCanvas) return checkerCanvas;
-  checkerCanvas = document.createElement("canvas");
-  checkerCanvas.width = checkerCanvas.height = 2;
-  const c = checkerCanvas.getContext("2d")!;
-  c.fillStyle = "#2c2e44";
-  c.fillRect(0, 0, 2, 2);
-  c.fillStyle = "#3a3d55";
-  c.fillRect(1, 0, 1, 1);
-  c.fillRect(0, 1, 1, 1);
-  return checkerCanvas;
+/** On-screen size of one checker square, the same at every zoom so it never reads as art. */
+const CHECKER_PX = 8;
+
+function checker(a: string, b: string, cell: number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = cell * 2;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = a;
+  c.fillRect(0, 0, cell * 2, cell * 2);
+  c.fillStyle = b;
+  c.fillRect(cell, 0, cell, cell);
+  c.fillRect(0, cell, cell, cell);
+  return canvas;
 }
 
 /**
@@ -97,7 +99,7 @@ function checker(): HTMLCanvasElement {
  * undoes, three-finger tap redoes.
  */
 export function Stage(props: Props) {
-  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, fitKey, stamp, onionSkin, readOnly, onPickColor } = props;
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
@@ -126,7 +128,7 @@ export function Stage(props: Props) {
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => setView({ zoom: 1, panX: 0, panY: 0 }), [fitKey, doc.id]);
+  useEffect(() => setView({ zoom: 1, panX: 0, panY: 0 }), [doc.id]);
 
   // Size of one pixel on screen at zoom 1 ("fit").
   const fit = Math.max(1, Math.floor(Math.min(box.w / doc.width, box.h / doc.height) * 0.92));
@@ -152,11 +154,13 @@ export function Stage(props: Props) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    ctx.save();
-    ctx.scale(px, px);
-    ctx.fillStyle = ctx.createPattern(checker(), "repeat")!;
-    ctx.fillRect(0, 0, doc.width, doc.height);
-    ctx.restore();
+    const css = getComputedStyle(canvas);
+    const cell = Math.max(1, Math.round((CHECKER_PX * w) / (cssW * view.zoom)));
+    ctx.fillStyle = ctx.createPattern(
+      checker(css.getPropertyValue("--checker-a"), css.getPropertyValue("--checker-b"), cell),
+      "repeat",
+    )!;
+    ctx.fillRect(0, 0, w, h);
 
     if (onionSkin && !readOnly) {
       const i = doc.frames.findIndex((f) => f.id === frameId);
@@ -184,7 +188,7 @@ export function Stage(props: Props) {
     }
 
     if (showGrid && fit * view.zoom >= 8) {
-      ctx.strokeStyle = "rgba(255,255,255,0.09)";
+      ctx.strokeStyle = css.getPropertyValue("--grid-line");
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 1; x < doc.width; x++) {
@@ -197,7 +201,7 @@ export function Stage(props: Props) {
       }
       ctx.stroke();
     }
-  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, onionSkin, readOnly]);
+  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, lightBackdrop, onionSkin, readOnly]);
 
   // ---- Coordinates ---------------------------------------------------------
   function stageCenter() {
@@ -478,7 +482,15 @@ export function Stage(props: Props) {
         className="pixels"
         style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}
       />
-      <div className="zoom-badge">{Math.round(view.zoom * 100)}%</div>
+      <button
+        className="zoom"
+        title="Fit to screen"
+        // Keep the stage from capturing the pointer and drawing under the button.
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => setView({ zoom: 1, panX: 0, panY: 0 })}
+      >
+        <Maximize /> {Math.round(view.zoom * 100)}%
+      </button>
     </div>
   );
 }

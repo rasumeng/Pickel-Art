@@ -52,6 +52,8 @@ Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; n
 | Two-finger tap | Undo |
 | Three-finger tap | Redo |
 
+The half-filled circle in the toolbar switches the transparency checkerboard between dark (default) and light, remembered per device. The zoom percentage in the corner of the canvas fits the art back to the screen.
+
 Keyboard (PC or iPad keyboard): **B** pencil, **E** eraser, **G** fill, **I** picker, **L** line, **U** rectangle, **O** ellipse, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** redo.
 
 ## Drawing with Claude (MCP)
@@ -74,7 +76,7 @@ If the studio server runs on a different port, set `PICKEL_URL` (for example `ht
 
 ## Animation and export
 
-- **▷** in the timeline plays the animation using each frame's duration (Space on a keyboard). **🧅** shows the previous and next frames faintly while you draw.
+- **Play** in the timeline plays the animation using each frame's duration (Space on a keyboard). **Onion skin** (the overlapping circles) shows the previous and next frames faintly while you draw.
 - **Export** (top right of the editor) saves to `Documents\PickelArt\exports` on your PC, and gives you a link to download it to the iPad too:
   - **PNG** of the current frame
   - **GIF**, animated and looping, exact colors, transparent background

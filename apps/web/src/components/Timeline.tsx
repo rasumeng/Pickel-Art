@@ -1,4 +1,5 @@
 import { newId, type PixelDoc } from "@pickel/shared";
+import { ArrowLeft, ArrowRight, Blend, Copy, Play, Plus, Square, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { History } from "../history.ts";
 import { compositeFrame } from "../render.ts";
@@ -57,16 +58,16 @@ export function Timeline(props: Props) {
           onClick={() => setPlaying(!playing)}
           title={playing ? "Stop" : "Play animation"}
         >
-          {playing ? "■" : "▷"}
+          {playing ? <Square fill="currentColor" /> : <Play />}
         </button>
         <button className={onionSkin ? "selected" : ""} onClick={() => setOnionSkin(!onionSkin)} title="Onion skin">
-          🧅
+          <Blend />
         </button>
-        <button onClick={() => add(false)} title="New blank frame">＋</button>
-        <button onClick={() => add(true)} title="Duplicate frame">⧉</button>
-        <button onClick={() => move(-1)} disabled={index <= 0} title="Move frame left">‹</button>
-        <button onClick={() => move(1)} disabled={index >= doc.frames.length - 1} title="Move frame right">›</button>
-        <button onClick={remove} disabled={doc.frames.length <= 1} title="Delete frame">🗑</button>
+        <button onClick={() => add(false)} title="New blank frame"><Plus /></button>
+        <button onClick={() => add(true)} title="Duplicate frame"><Copy /></button>
+        <button onClick={() => move(-1)} disabled={index <= 0} title="Move frame left"><ArrowLeft /></button>
+        <button onClick={() => move(1)} disabled={index >= doc.frames.length - 1} title="Move frame right"><ArrowRight /></button>
+        <button onClick={remove} disabled={doc.frames.length <= 1} title="Delete frame"><Trash2 /></button>
         {active && (
           <label className="duration" title="How long this frame shows">
             <input

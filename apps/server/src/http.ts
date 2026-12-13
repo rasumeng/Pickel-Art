@@ -134,9 +134,10 @@ export function createHttpServer(
       }
 
       case "GET /docs/:/frames/:": {
-        // GET /api/docs/<id>/frames/<frameId>.png?scale=8&layers=a,b
-        const frameId = sub!.replace(/\.png$/, "");
+        // GET /api/docs/<id>/frames/<frameId|first>.png?scale=8&layers=a,b
         const doc = await store.get(id!);
+        const name = sub!.replace(/\.png$/, "");
+        const frameId = name === "first" ? doc.frames[0]!.id : name;
         if (!doc.frames.some((f) => f.id === frameId)) throw new NotFoundError(`No frame ${frameId}`);
         const layers = url.searchParams.get("layers")?.split(",").filter(Boolean);
         const scale = Math.min(32, Math.max(1, Number(url.searchParams.get("scale") ?? 1) || 1));

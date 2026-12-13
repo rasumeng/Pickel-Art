@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useSync } from "../useSync.ts";
 
@@ -25,7 +26,7 @@ export function ProjectList() {
 
   return (
     <div className="projects">
-      <section className="card new-project">
+      <section className="new-project">
         <h2>New canvas</h2>
         <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="sizes">
@@ -36,7 +37,7 @@ export function ProjectList() {
           ))}
         </div>
         <button className="primary" disabled={busy || sync.state !== "online"} onClick={create}>
-          Create
+          <Plus /> Create
         </button>
         {error && <p className="error">{error}</p>}
       </section>
@@ -48,7 +49,7 @@ export function ProjectList() {
             {sync.templates.map((t) => (
               <button
                 key={t.slug}
-                className="card project template-card"
+                className="project"
                 onClick={async () => {
                   try {
                     location.hash = `#/doc/${await sync.createDocFromTemplate(t.slug)}`;
@@ -70,14 +71,19 @@ export function ProjectList() {
 
       <h2 className="section-title">Projects</h2>
       <section className="grid">
-        {sync.docs.length === 0 && <p className="muted">No projects yet. Make your first canvas!</p>}
+        {sync.docs.length === 0 && <p className="muted">No projects yet</p>}
         {sync.docs.map((d) => (
-          <a key={d.id} className="card project" href={`#/doc/${d.id}`}>
+          <a key={d.id} className="project" href={`#/doc/${d.id}`}>
+            <img
+              src={`/api/docs/${d.id}/frames/first.png?scale=4&v=${encodeURIComponent(d.updatedAt)}`}
+              loading="lazy"
+              alt=""
+            />
             <strong>{d.name}</strong>
-            <span className="muted">
+            <span className="muted small">
               {d.width}×{d.height} · {d.frameCount} frame{d.frameCount === 1 ? "" : "s"}
             </span>
-            <span className="muted small">{new Date(d.updatedAt).toLocaleString()}</span>
+            <span className="muted small">{new Date(d.updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
           </a>
         ))}
       </section>
