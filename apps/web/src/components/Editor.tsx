@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { History } from "../history.ts";
 import { useSync } from "../useSync.ts";
+import { AskAi } from "./AskAi.tsx";
 import { LayersPanel } from "./LayersPanel.tsx";
 import { Stage, type Tool } from "./Stage.tsx";
 import { TemplatesPanel } from "./TemplatesPanel.tsx";
@@ -112,6 +113,7 @@ export function Editor() {
         readOnly={playing}
         onPickColor={setColor}
       />
+      <AskAi doc={doc} frameId={frameId} layerId={layerId} />
       <aside className="side-panel">
         <button className="primary" onClick={() => setExporting(true)}>
           <Download /> Export

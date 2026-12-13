@@ -1,5 +1,8 @@
 import {
   applyOp,
+  type AiJob,
+  type AiRequest,
+  type AiStatus,
   deserializeDoc,
   newId,
   type ClientMessage,
@@ -30,6 +33,8 @@ export class SyncClient {
   private templateCache = new Map<string, Template>();
   doc: PixelDoc | null = null;
   lastError: string | null = null;
+  /** The latest "Ask Pickel AI" request, as the server last reported it. */
+  aiJob: AiJob | null = null;
 
   private socket: WebSocket | null = null;
   private docId: string | null = null;
@@ -121,6 +126,9 @@ export class SyncClient {
       case "error":
         this.lastError = msg.error;
         break;
+      case "aiJob":
+        this.aiJob = msg.job;
+        break;
       case "templatesChanged":
         this.templateCache.clear();
         void this.refreshTemplates();
@@ -178,6 +186,23 @@ export class SyncClient {
 
   async renameProject(from: string, to: string): Promise<void> {
     await Promise.all(this.docs.filter((d) => d.project === from).map((d) => this.updateDoc(d.id, { project: to })));
+  }
+
+  async aiStatus(): Promise<AiStatus> {
+    const status = await this.api<AiStatus>("GET", "/ai");
+    // Picks up a job that started or finished while we were offline.
+    if (status.job) this.aiJob = status.job;
+    this.changed();
+    return status;
+  }
+
+  async askAi(req: AiRequest): Promise<void> {
+    this.aiJob = (await this.api<{ job: AiJob }>("POST", "/ai", req)).job;
+    this.changed();
+  }
+
+  async cancelAi(id: string): Promise<void> {
+    await this.api("POST", `/ai/${id}/cancel`);
   }
 
   private async api<T>(method: string, path: string, body?: unknown): Promise<T> {

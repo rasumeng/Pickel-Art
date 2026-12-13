@@ -2,6 +2,7 @@ import { createReadStream, promises as fs } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { base64ToBytes, compositeRgba, OpError, serializeDoc, stampOps, type Op, type StampInput } from "@pickel/shared";
+import { AiError, type AiService } from "./ai/service.ts";
 import type { Config } from "./config.ts";
 import type { ExportOptions, Exporter } from "./exporter.ts";
 import type { Hub } from "./hub.ts";
@@ -60,10 +61,11 @@ export function createHttpServer(
   hub: Hub,
   templates: TemplateStore,
   exporter: Exporter,
+  ai?: AiService,
 ): http.Server {
   const server = http.createServer((req, res) => {
     handle(req, res).catch((err) => {
-      if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
+      if (err instanceof HttpError || err instanceof AiError) return sendJson(res, err.status, { error: err.message });
       if (err instanceof NotFoundError) return sendJson(res, 404, { error: err.message });
       if (err instanceof OpError || err instanceof BadRequestError) return sendJson(res, 400, { error: err.message });
       console.error(err);
@@ -189,12 +191,29 @@ export function createHttpServer(
         return void res.end(encodePng(base64ToBytes(t.frames[frame]!), t.width, t.height, scale));
       }
 
+      case "GET /ai":
+        return sendJson(res, 200, requireAi().status());
+
+      case "POST /ai": {
+        const job = await requireAi().start(await body());
+        return sendJson(res, 202, { job });
+      }
+
+      case "POST /ai/:/cancel":
+        requireAi().cancel(id!);
+        return sendJson(res, 200, { ok: true });
+
       case "DELETE /templates/:":
         await templates.delete(id!);
         hub.broadcast({ type: "templatesChanged" });
         return sendJson(res, 200, { ok: true });
     }
     throw new HttpError(404, `No route ${method} ${url.pathname}`);
+  }
+
+  function requireAi(): AiService {
+    if (!ai) throw new HttpError(404, "Ask Pickel AI isn't available on this server");
+    return ai;
   }
 
   async function serveStatic(pathname: string, res: http.ServerResponse): Promise<void> {

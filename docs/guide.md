@@ -5,6 +5,7 @@
 - [Projects and the marketplace](#projects-and-the-marketplace)
 - [Drawing](#drawing)
 - [Drawing with Claude](#drawing-with-claude)
+- [Ask Pickel AI from the iPad](#ask-pickel-ai-from-the-ipad)
 - [Animation and export](#animation-and-export)
 
 ## Run it on your PC
@@ -80,6 +81,32 @@ Check it with `/mcp` in Claude Code. Then ask things like *"look at the Idle can
 | `export_art` | Export to files |
 
 If the studio server runs on a different port, set `PICKEL_URL` (for example `http://127.0.0.1:5000`) in the MCP server's environment.
+
+## Ask Pickel AI from the iPad
+
+The **Ask Pickel AI** button in the top corner of the canvas sends a request to Claude without leaving the iPad. Type what you want, or tap a quick action like *Finish this sprite*, *4-frame walk cycle* or *Suggest a palette*. Claude gets the canvas, frame and layer you have open, uses the same tools as above, and you watch it draw. The panel shows each step; **Stop** cancels. You can close the panel while it works: the button keeps spinning until Claude is done.
+
+![The Ask Pickel AI panel over the canvas after Claude drew a mushroom](ask-ai.png)
+
+The studio server runs Claude for you, in one of two ways. It picks the first one that works, and shows a switch in the panel when both do.
+
+1. **Claude Code (uses your Claude plan).** If `claude` is installed on the PC and signed in, the server runs it headless (`claude -p`) with only the `pickel-art` tools allowed: it can't run commands or touch other files. Nothing to set up beyond installing Claude Code and signing in once. If `claude` isn't on the server's `PATH`, point `PICKEL_CLAUDE_BIN` at it.
+2. **Claude API (pay per use, for anyone who clones the repo).** Set an API key from the [Claude Console](https://platform.claude.com/) before starting the server:
+   ```powershell
+   $env:ANTHROPIC_API_KEY="sk-ant-..."; npm start
+   ```
+   This calls the API directly with the MCP server's tools running inside the studio server, using Claude Opus 5.5 by default.
+
+The server prints which one it is using when it starts.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PICKEL_AI` | `auto` | `auto`, `claude-code`, `api` or `off`. `api` also works with an `ant auth login` profile instead of a key |
+| `PICKEL_CLAUDE_BIN` | found on `PATH` | Path to the `claude` executable |
+| `PICKEL_CLAUDE_MODEL` | Claude Code's default | Model for the Claude Code engine, e.g. `opus` |
+| `PICKEL_AI_MODEL` | `claude-opus-5-5` | Model for the API engine |
+
+Anyone who can open the app can ask Claude to draw, so keep the server on localhost and Tailscale as described above.
 
 ## Animation and export
 

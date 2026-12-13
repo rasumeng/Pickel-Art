@@ -7,3 +7,4 @@ export * from "./protocol.ts";
 export * from "./raster.ts";
 export * from "./composite.ts";
 export * from "./template.ts";
+export * from "./ai.ts";

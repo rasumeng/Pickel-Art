@@ -18,5 +18,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0"
+  },
+  "exports": {
+    "./server": "./src/server.ts",
+    "./api": "./src/api.ts"
   }
 }

@@ -1,3 +1,4 @@
+import type { AiJob } from "./ai.ts";
 import type { DocSummary, SerializedDoc } from "./doc.ts";
 import type { Op } from "./ops.ts";
 
@@ -22,4 +23,6 @@ export type ServerMessage =
   | { type: "op"; docId: string; op: Op; version: number; author: string }
   | { type: "docList"; docs: DocSummary[] }
   | { type: "templatesChanged" }
+  /** Progress of an "Ask Pickel AI" request, sent to every client. */
+  | { type: "aiJob"; job: AiJob }
   | { type: "error"; error: string };

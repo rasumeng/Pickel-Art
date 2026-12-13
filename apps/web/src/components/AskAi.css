@@ -1,0 +1,90 @@
+/* Ask Pickel AI: floats over the top-right of the canvas, so it takes no room from it. */
+.ai-dock {
+  grid-area: stage;
+  align-self: start;
+  justify-self: end;
+  position: relative;
+  z-index: 5;
+  margin: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  max-height: calc(100% - 24px);
+  min-height: 0;
+}
+.ai-launch { padding: 0 14px; font-size: 15px; }
+.ai-launch:not(.selected) { background: var(--paper); }
+
+.ai-panel {
+  width: min(360px, 80vw);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--paper);
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: 0 6px 0 var(--edge), 0 12px 32px rgba(21, 40, 29, 0.25);
+  overflow: hidden;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ai-panel header { display: flex; align-items: center; justify-content: space-between; }
+.ai-panel h2 { margin: 0; display: flex; align-items: center; gap: 8px; font: 28px/1 var(--display); color: var(--pickle); }
+.ai-panel .ghost { min-height: 36px; padding: 0 8px; background: none; box-shadow: none; }
+
+.ai-setup { font-size: 15px; }
+.ai-setup p { margin: 0 0 4px; font-weight: 600; }
+.ai-setup ul { margin: 0; padding-left: 18px; }
+
+.ai-engines { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.ai-engines button { min-height: 36px; font-size: 14px; }
+
+.ai-job { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ai-prompt { margin: 0; padding: 8px 10px; background: var(--panel); border-radius: 6px; font-weight: 600; font-size: 15px; }
+.ai-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.ai-log li { display: flex; gap: 8px; align-items: flex-start; }
+.ai-log .lucide { width: 16px; height: 16px; margin-top: 2px; color: var(--pickle); }
+.ai-log .tool { color: var(--ink-2); }
+.ai-log .info { color: var(--ink-2); font-style: italic; }
+.ai-log .reply { padding: 8px 10px; border-left: 4px solid var(--pickle); background: var(--panel); border-radius: 0 6px 6px 0; }
+.ai-log .error, .ai-error { color: var(--danger); font-weight: 600; }
+.ai-error { margin: 0; font-size: 14px; }
+.ai-stop { align-self: flex-start; min-height: 36px; font-size: 14px; }
+.ai-stop .lucide { width: 14px; height: 14px; fill: currentColor; }
+
+.ai-quick { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.ai-quick button { min-height: 34px; padding: 0 10px; font-size: 13px; box-shadow: 0 3px 0 var(--edge); }
+
+.ai-input { display: flex; gap: 8px; align-items: flex-end; }
+.ai-input textarea {
+  flex: 1;
+  resize: none;
+  min-height: 48px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS from zooming in on focus */
+  color: var(--ink);
+  background: white;
+  border: 2px solid var(--edge);
+  border-radius: 6px;
+}
+.ai-input textarea:focus { outline: 2px solid var(--pickle); outline-offset: 1px; }
+.ai-input button { width: 48px; padding: 0; }
+.ai-foot { margin: -4px 0 0; font-size: 12px; }
+
+.spin { animation: ai-spin 900ms linear infinite; }
+@keyframes ai-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

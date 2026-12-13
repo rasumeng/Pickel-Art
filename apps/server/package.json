@@ -9,6 +9,9 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@pickel/mcp": "*",
     "@pickel/shared": "*",
     "tsx": "^4.23.16",
     "ws": "^8.23.2"
