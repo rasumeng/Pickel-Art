@@ -1,0 +1,153 @@
+import type { Color, Template } from "@pickel/shared";
+import { useEffect, useMemo, useState } from "react";
+import { History } from "../history.ts";
+import { useSync } from "../useSync.ts";
+import { LayersPanel } from "./LayersPanel.tsx";
+import { Stage, type Tool } from "./Stage.tsx";
+import { TemplatesPanel } from "./TemplatesPanel.tsx";
+import { ExportDialog } from "./ExportDialog.tsx";
+import { Timeline } from "./Timeline.tsx";
+import { TOOL_KEYS, Toolbar } from "./Toolbar.tsx";
+
+export function Editor() {
+  const sync = useSync();
+  const doc = sync.doc;
+  const [tool, setTool] = useState<Tool>("pencil");
+  const [color, setColor] = useState<Color>("#000000ff");
+  const [filled, setFilled] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
+  const [fitKey, setFitKey] = useState(0);
+  const [layerPick, setLayerId] = useState<string | null>(null);
+  const [framePick, setFrameId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"layers" | "templates">("layers");
+  const [stamp, setStamp] = useState<Template | null>(null);
+  const [onionSkin, setOnionSkin] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playIndex, setPlayIndex] = useState(0);
+  const [exporting, setExporting] = useState(false);
+
+  // Undo history is per document and per device.
+  const history = useMemo(() => new History(sync), [sync, doc?.id]);
+
+  // Fall back to a valid layer/frame if ours was deleted (maybe by Claude).
+  const layerId =
+    doc && layerPick && doc.layers.some((l) => l.id === layerPick) ? layerPick : doc?.layers[doc.layers.length - 1]?.id;
+  const frameId = doc && framePick && doc.frames.some((f) => f.id === framePick) ? framePick : doc?.frames[0]?.id;
+
+  // Playback: step through frames using each frame's duration.
+  useEffect(() => {
+    if (!playing || !doc || doc.frames.length < 2) return;
+    const frame = doc.frames[playIndex % doc.frames.length]!;
+    const t = setTimeout(() => setPlayIndex((i) => (i + 1) % doc.frames.length), frame.durationMs);
+    return () => clearTimeout(t);
+  }, [playing, playIndex, doc, sync.revision]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) history.redo();
+        else history.undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        history.redo();
+      } else if (!mod && e.key === " ") {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (!mod && TOOL_KEYS[e.key.toLowerCase()]) {
+        setTool(TOOL_KEYS[e.key.toLowerCase()]!);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [history]);
+
+  if (!doc || !layerId || !frameId) {
+    return <div className="center muted">{sync.state === "online" ? "Loading…" : "Waiting for your PC…"}</div>;
+  }
+
+  const shownFrameId = playing && doc.frames.length > 1 ? doc.frames[playIndex % doc.frames.length]!.id : frameId;
+
+  return (
+    <div className="editor">
+      <button className="export-button primary" onClick={() => setExporting(true)}>
+        Export
+      </button>
+      {exporting && <ExportDialog doc={doc} frameId={frameId} onClose={() => setExporting(false)} />}
+      <Toolbar
+        doc={doc}
+        tool={tool}
+        setTool={setTool}
+        color={color}
+        setColor={(c) => {
+          setColor(c);
+          if (tool === "eraser" || tool === "picker") setTool("pencil");
+        }}
+        filled={filled}
+        setFilled={setFilled}
+        showGrid={showGrid}
+        setShowGrid={setShowGrid}
+        history={history}
+        onFit={() => setFitKey((k) => k + 1)}
+      />
+      <Stage
+        doc={doc}
+        revision={sync.revision}
+        frameId={shownFrameId}
+        layerId={layerId}
+        tool={tool}
+        color={color}
+        filled={filled}
+        showGrid={showGrid}
+        history={history}
+        fitKey={fitKey}
+        stamp={stamp}
+        onionSkin={onionSkin}
+        readOnly={playing}
+        onPickColor={setColor}
+      />
+      <aside className="side-panel">
+        <div className="tabs">
+          <button className={panel === "layers" ? "selected" : ""} onClick={() => setPanel("layers")}>
+            Layers
+          </button>
+          <button className={panel === "templates" ? "selected" : ""} onClick={() => setPanel("templates")}>
+            Templates
+          </button>
+        </div>
+        {panel === "layers" ? (
+          <LayersPanel doc={doc} layerId={layerId} setLayerId={setLayerId} history={history} />
+        ) : (
+          <TemplatesPanel
+            doc={doc}
+            frameId={frameId}
+            selected={tool === "stamp" ? (stamp?.slug ?? null) : null}
+            onSelect={(t) => {
+              setStamp(t);
+              setTool("stamp");
+            }}
+          />
+        )}
+      </aside>
+      <Timeline
+        doc={doc}
+        revision={sync.revision}
+        frameId={shownFrameId}
+        setFrameId={(id) => {
+          setPlaying(false);
+          setFrameId(id);
+        }}
+        history={history}
+        playing={playing}
+        setPlaying={(p) => {
+          if (p) setPlayIndex(Math.max(0, doc.frames.findIndex((f) => f.id === frameId)));
+          setPlaying(p);
+        }}
+        onionSkin={onionSkin}
+        setOnionSkin={setOnionSkin}
+      />
+    </div>
+  );
+}

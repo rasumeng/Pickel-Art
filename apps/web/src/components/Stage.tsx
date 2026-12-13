@@ -1,0 +1,484 @@
+import {
+  ellipsePoints,
+  floodFill,
+  linePoints,
+  pickColor,
+  rectPoints,
+  rgbaToColor,
+  base64ToBytes,
+  stampOps,
+  type Template,
+  type Color,
+  type PixelDoc,
+  type PixelWrite,
+  type Point,
+} from "@pickel/shared";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { History } from "../history.ts";
+import { compositeFrame } from "../render.ts";
+
+export type Tool = "pencil" | "eraser" | "fill" | "picker" | "line" | "rect" | "ellipse" | "stamp";
+
+interface Props {
+  doc: PixelDoc;
+  revision: number;
+  frameId: string;
+  layerId: string;
+  tool: Tool;
+  color: Color;
+  filled: boolean;
+  showGrid: boolean;
+  history: History;
+  /** Changing this resets zoom/pan to fit. */
+  fitKey: number;
+  /** Template placed by the stamp tool. */
+  stamp: Template | null;
+  /** Show neighboring frames faintly behind the current one. */
+  onionSkin: boolean;
+  /** Playback in progress: show only, no drawing. */
+  readOnly: boolean;
+  onPickColor: (color: Color) => void;
+}
+
+interface View {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+interface TouchPoint {
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+}
+
+interface Gesture {
+  startTime: number;
+  maxTouches: number;
+  moved: boolean;
+  base: View;
+  /** Midpoint (or single finger) position and finger distance at baseline. */
+  mid0: { x: number; y: number };
+  d0: number;
+}
+
+interface Drawing {
+  pointerId: number;
+  pointerType: string;
+  tool: Tool;
+  start: Point;
+  last: Point | null;
+  pending: PixelWrite[];
+  raf: number;
+}
+
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 24;
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+
+let checkerCanvas: HTMLCanvasElement | null = null;
+function checker(): HTMLCanvasElement {
+  if (checkerCanvas) return checkerCanvas;
+  checkerCanvas = document.createElement("canvas");
+  checkerCanvas.width = checkerCanvas.height = 2;
+  const c = checkerCanvas.getContext("2d")!;
+  c.fillStyle = "#2c2e44";
+  c.fillRect(0, 0, 2, 2);
+  c.fillStyle = "#3a3d55";
+  c.fillRect(1, 0, 1, 1);
+  c.fillRect(0, 1, 1, 1);
+  return checkerCanvas;
+}
+
+/**
+ * The drawing surface. Apple Pencil and mouse draw; fingers pinch to zoom and
+ * drag to pan (one finger pans once the Pencil has been used). Two-finger tap
+ * undoes, three-finger tap redoes.
+ */
+export function Stage(props: Props) {
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, fitKey, stamp, onionSkin, readOnly, onPickColor } = props;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<View>({ zoom: 1, panX: 0, panY: 0 });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const [preview, setPreview] = useState<PixelWrite[] | null>(null);
+
+  const touches = useRef(new Map<number, TouchPoint>());
+  const gesture = useRef<Gesture | null>(null);
+  const drawing = useRef<Drawing | null>(null);
+  const penSeen = useRef(false);
+
+  // Latest props for event handlers that outlive a render.
+  const live = useRef(props);
+  live.current = props;
+
+  useLayoutEffect(() => {
+    const el = stageRef.current!;
+    const ro = new ResizeObserver(([entry]) => {
+      const r = entry!.contentRect;
+      setBox({ w: r.width, h: r.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => setView({ zoom: 1, panX: 0, panY: 0 }), [fitKey, doc.id]);
+
+  // Size of one pixel on screen at zoom 1 ("fit").
+  const fit = Math.max(1, Math.floor(Math.min(box.w / doc.width, box.h / doc.height) * 0.92));
+
+  // ---- Rendering -----------------------------------------------------------
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = doc.width * fit;
+    const cssH = doc.height * fit;
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+    // Render sharper when zoomed in so grid lines stay thin.
+    const res = dpr * Math.min(Math.max(1, Math.round(view.zoom)), 4);
+    const w = Math.min(4096, Math.round(cssW * res));
+    const h = Math.min(4096, Math.round(cssH * res));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const px = w / doc.width;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.scale(px, px);
+    ctx.fillStyle = ctx.createPattern(checker(), "repeat")!;
+    ctx.fillRect(0, 0, doc.width, doc.height);
+    ctx.restore();
+
+    if (onionSkin && !readOnly) {
+      const i = doc.frames.findIndex((f) => f.id === frameId);
+      const neighbors: [string | undefined, number][] = [
+        [doc.frames[i - 1]?.id, 0.3],
+        [doc.frames[i + 1]?.id, 0.15],
+      ];
+      for (const [id, alpha] of neighbors) {
+        if (!id) continue;
+        compositeFrame(doc, id, frameCanvas.current);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(frameCanvas.current, 0, 0, w, h);
+      }
+      ctx.globalAlpha = 1;
+    }
+    compositeFrame(doc, frameId, frameCanvas.current);
+    ctx.drawImage(frameCanvas.current, 0, 0, w, h);
+
+    if (preview) {
+      for (const [x, y, c] of preview) {
+        if (!c) continue;
+        ctx.fillStyle = c;
+        ctx.fillRect(x * px, y * px, px, px);
+      }
+    }
+
+    if (showGrid && fit * view.zoom >= 8) {
+      ctx.strokeStyle = "rgba(255,255,255,0.09)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 1; x < doc.width; x++) {
+        ctx.moveTo(Math.round(x * px) + 0.5, 0);
+        ctx.lineTo(Math.round(x * px) + 0.5, h);
+      }
+      for (let y = 1; y < doc.height; y++) {
+        ctx.moveTo(0, Math.round(y * px) + 0.5);
+        ctx.lineTo(w, Math.round(y * px) + 0.5);
+      }
+      ctx.stroke();
+    }
+  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, onionSkin, readOnly]);
+
+  // ---- Coordinates ---------------------------------------------------------
+  function stageCenter() {
+    const r = stageRef.current!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function toPixel(e: { clientX: number; clientY: number }): Point {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return [
+      Math.floor(((e.clientX - r.left) / r.width) * doc.width),
+      Math.floor(((e.clientY - r.top) / r.height) * doc.height),
+    ];
+  }
+
+  const inBounds = ([x, y]: Point) => x >= 0 && y >= 0 && x < doc.width && y < doc.height;
+
+  /** Zoom to `zoom` keeping the screen point `at` fixed. */
+  function zoomAbout(base: View, zoom: number, at: { x: number; y: number }, from = at): View {
+    const c = stageCenter();
+    const qx = (from.x - c.x - base.panX) / base.zoom;
+    const qy = (from.y - c.y - base.panY) / base.zoom;
+    const z = clampZoom(zoom);
+    return { zoom: z, panX: at.x - c.x - z * qx, panY: at.y - c.y - z * qy };
+  }
+
+  // Wheel / trackpad zoom (desktop). Needs a non-passive listener.
+  useEffect(() => {
+    const el = stageRef.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
+      setView((v) => zoomAbout(v, v.zoom * factor, { x: e.clientX, y: e.clientY }));
+    };
+    // Stop Safari's own pinch-zoom of the page.
+    const stop = (e: Event) => e.preventDefault();
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("gesturestart", stop);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", stop);
+    };
+  }, []);
+
+  // ---- Gestures ------------------------------------------------------------
+  function touchSummary() {
+    const pts = [...touches.current.values()];
+    const a = pts[0]!;
+    const b = pts[1];
+    if (!b) return { mid: { x: a.x, y: a.y }, d: 0 };
+    return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  function rebaseGesture() {
+    if (touches.current.size === 0) return;
+    const { mid, d } = touchSummary();
+    const g = gesture.current;
+    gesture.current = {
+      startTime: g?.startTime ?? performance.now(),
+      maxTouches: Math.max(g?.maxTouches ?? 0, touches.current.size),
+      moved: g?.moved ?? false,
+      base: viewRef.current,
+      mid0: mid,
+      d0: d,
+    };
+  }
+
+  function updateGesture() {
+    const g = gesture.current;
+    if (!g) return;
+    const { mid, d } = touchSummary();
+    if (touches.current.size >= 2 && g.d0 > 0) {
+      setView(zoomAbout(g.base, g.base.zoom * (d / g.d0), mid, g.mid0));
+    } else {
+      setView({ ...g.base, panX: g.base.panX + mid.x - g.mid0.x, panY: g.base.panY + mid.y - g.mid0.y });
+    }
+  }
+
+  // ---- Drawing -------------------------------------------------------------
+  function flush() {
+    const d = drawing.current;
+    if (!d) return;
+    d.raf = 0;
+    if (!d.pending.length) return;
+    const pixels = d.pending;
+    d.pending = [];
+    const { frameId, layerId, history } = live.current;
+    history.do({ type: "setPixels", frameId, layerId, pixels });
+  }
+
+  function shapePoints(d: Drawing, to: Point): Point[] {
+    const [x0, y0] = d.start;
+    const [x1, y1] = to;
+    const { filled } = live.current;
+    if (d.tool === "line") return linePoints(x0, y0, x1, y1);
+    if (d.tool === "rect") return rectPoints(x0, y0, x1, y1, filled);
+    return ellipsePoints(x0, y0, x1, y1, filled);
+  }
+
+  /** Top-left corner that centers the stamp template on pixel p. */
+  function stampOrigin(t: Template, p: Point): Point {
+    return [p[0] - Math.floor(t.width / 2), p[1] - Math.floor(t.height / 2)];
+  }
+
+  function stampPreview(t: Template, p: Point): PixelWrite[] {
+    const [ox, oy] = stampOrigin(t, p);
+    const rgba = base64ToBytes(t.frames[0]!);
+    const out: PixelWrite[] = [];
+    for (let ty = 0; ty < t.height; ty++) {
+      for (let tx = 0; tx < t.width; tx++) {
+        const o = (ty * t.width + tx) * 4;
+        const c = rgbaToColor(rgba[o]!, rgba[o + 1]!, rgba[o + 2]!, rgba[o + 3]!);
+        if (c && inBounds([ox + tx, oy + ty])) out.push([ox + tx, oy + ty, c]);
+      }
+    }
+    return out;
+  }
+
+  function startDraw(e: React.PointerEvent) {
+    const p = toPixel(e);
+    const { tool, color, frameId, layerId, stamp } = live.current;
+    if (tool === "stamp" && !stamp) return; // template still loading
+    if (tool === "fill") {
+      if (inBounds(p)) {
+        const pixels = floodFill(doc, frameId, layerId, p[0], p[1], color);
+        if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
+      }
+      return;
+    }
+    const d: Drawing = { pointerId: e.pointerId, pointerType: e.pointerType, tool, start: p, last: null, pending: [], raf: 0 };
+    drawing.current = d;
+    if (tool === "pencil" || tool === "eraser") history.begin();
+    continueDraw(p);
+  }
+
+  function continueDraw(p: Point) {
+    const d = drawing.current;
+    if (!d) return;
+    const { color, frameId } = live.current;
+    switch (d.tool) {
+      case "pencil":
+      case "eraser": {
+        const from = d.last ?? p;
+        const value = d.tool === "eraser" ? null : color;
+        for (const pt of linePoints(from[0], from[1], p[0], p[1])) if (inBounds(pt)) d.pending.push([pt[0], pt[1], value]);
+        d.last = p;
+        if (!d.raf) d.raf = requestAnimationFrame(flush);
+        return;
+      }
+      case "stamp": {
+        d.last = p;
+        const t = live.current.stamp;
+        if (t) setPreview(stampPreview(t, p));
+        return;
+      }
+      case "picker": {
+        if (inBounds(p)) {
+          const c = pickColor(doc, frameId, p[0], p[1]);
+          if (c) onPickColor(c);
+        }
+        return;
+      }
+      default:
+        d.last = p;
+        setPreview(shapePoints(d, p).filter(inBounds).map(([x, y]) => [x, y, color]));
+    }
+  }
+
+  function finishDraw() {
+    const d = drawing.current;
+    if (!d) return;
+    drawing.current = null;
+    if (d.tool === "pencil" || d.tool === "eraser") {
+      if (d.raf) cancelAnimationFrame(d.raf);
+      drawing.current = d;
+      flush();
+      drawing.current = null;
+      history.end();
+    } else if (d.tool === "stamp") {
+      setPreview(null);
+      const { stamp: t, frameId, layerId } = live.current;
+      if (!t) return;
+      const [x, y] = stampOrigin(t, d.last ?? d.start);
+      try {
+        const ops = stampOps(doc, t, { x, y, frameId, layerId });
+        if (ops.length) history.do(...ops);
+      } catch (err) {
+        console.error(err);
+      }
+    } else if (d.tool === "line" || d.tool === "rect" || d.tool === "ellipse") {
+      setPreview(null);
+      const { color, frameId, layerId } = live.current;
+      const pixels: PixelWrite[] = shapePoints(d, d.last ?? d.start)
+        .filter(inBounds)
+        .map(([x, y]) => [x, y, color]);
+      if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
+    }
+  }
+
+  function cancelDraw() {
+    const d = drawing.current;
+    if (!d) return;
+    if (d.raf) cancelAnimationFrame(d.raf);
+    drawing.current = null;
+    setPreview(null);
+    if (d.tool === "pencil" || d.tool === "eraser") history.cancel();
+  }
+
+  // ---- Pointer events ------------------------------------------------------
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType === "pen") penSeen.current = true;
+
+    if (e.pointerType === "touch") {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+      // A second finger turns a finger stroke into a gesture.
+      if (drawing.current?.pointerType === "touch") cancelDraw();
+      if (penSeen.current || touches.current.size >= 2 || gesture.current) {
+        rebaseGesture();
+        return;
+      }
+    }
+    if (drawing.current || live.current.readOnly) return;
+    startDraw(e);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const t = touches.current.get(e.pointerId);
+    if (t) {
+      t.x = e.clientX;
+      t.y = e.clientY;
+      if (gesture.current) {
+        if (Math.hypot(t.x - t.startX, t.y - t.startY) > 10) gesture.current.moved = true;
+        updateGesture();
+        return;
+      }
+    }
+    const d = drawing.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const events = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    for (const ev of events.length ? events : [e.nativeEvent]) continueDraw(toPixel(ev));
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (touches.current.delete(e.pointerId) && gesture.current) {
+      if (touches.current.size > 0) {
+        rebaseGesture();
+      } else {
+        const g = gesture.current;
+        gesture.current = null;
+        const quick = performance.now() - g.startTime < 300;
+        if (quick && !g.moved && g.maxTouches === 2) live.current.history.undo();
+        if (quick && !g.moved && g.maxTouches === 3) live.current.history.redo();
+      }
+      return;
+    }
+    if (drawing.current?.pointerId === e.pointerId) {
+      if (e.type === "pointercancel") cancelDraw();
+      else finishDraw();
+    }
+  }
+
+  const cursor = tool === "picker" ? "copy" : tool === "fill" ? "cell" : "crosshair";
+
+  return (
+    <div
+      className="stage"
+      ref={stageRef}
+      style={{ cursor }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <canvas
+        ref={canvasRef}
+        className="pixels"
+        style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}
+      />
+      <div className="zoom-badge">{Math.round(view.zoom * 100)}%</div>
+    </div>
+  );
+}

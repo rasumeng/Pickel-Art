@@ -1,0 +1,21 @@
+{
+  "name": "pickel-art",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,magenta \"npm:dev -w @pickel/server\" \"npm:dev -w @pickel/web\"",
+    "build": "npm run build -w @pickel/web",
+    "start": "npm run start -w @pickel/server",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}
