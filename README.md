@@ -44,7 +44,7 @@ Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; n
 
 ## Projects and the marketplace
 
-A project is a folder of canvases. The home screen shows your four most recent works, then your projects. Open a project to add canvases, tap its name to rename it, or use the **...** button on a canvas to rename it or move it to another project. On disk each canvas is still one JSON file, which records the project it belongs to. Canvases from before projects could hold several go into a project with their own name.
+A project is a folder of canvases. The home screen shows your four most recent works, then your projects. Open a project to add canvases, tap its name to rename it, or use the **...** button on a canvas to rename it or move it to another project. Each project is a real folder on your PC, with one file per canvas: `Documents\PickelArt\projects\His Sheep\Lamb.json`. With the server stopped you can rename those folders or move files between them, and the app follows. Canvases saved before this are moved into folders the first time the server starts.
 
 **Marketplace** has ready-made 16x16 art that ships with the app (`apps/server/src/market.ts`) and, under **My templates**, everything you or Claude saved. Pick one to start a canvas from it, or stamp it onto an open canvas from the editor's **Templates** tab.
 
