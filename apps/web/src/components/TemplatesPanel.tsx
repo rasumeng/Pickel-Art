@@ -1,6 +1,7 @@
 import type { PixelDoc, Template } from "@pickel/shared";
 import { useState } from "react";
 import { useSync } from "../useSync.ts";
+import { templateImg } from "./Marketplace.tsx";
 
 interface Props {
   doc: PixelDoc;
@@ -38,9 +39,8 @@ export function TemplatesPanel({ doc, frameId, selected, onSelect }: Props) {
 
   return (
     <div className="templates-panel">
-      <p className="muted small">Tap a template, then tap the canvas to stamp it. Claude can save and use these too.</p>
+      <p className="muted small">Tap one, then tap the canvas to stamp it. Yours come first, then the marketplace.</p>
       <div className="template-grid">
-        {sync.templates.length === 0 && <p className="muted small">No templates yet</p>}
         {sync.templates.map((t) => (
           <button
             key={t.slug}
@@ -48,7 +48,7 @@ export function TemplatesPanel({ doc, frameId, selected, onSelect }: Props) {
             title={t.description || t.name}
             onClick={() => pick(t.slug)}
           >
-            <img src={`/api/templates/${t.slug}.png?scale=4&v=${encodeURIComponent(t.createdAt)}`} alt="" />
+            <img src={templateImg(t)} alt="" />
             <span className="small">{t.name}</span>
           </button>
         ))}

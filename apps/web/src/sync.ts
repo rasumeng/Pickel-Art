@@ -163,15 +163,21 @@ export class SyncClient {
     this.changed();
   }
 
-  async createDoc(name: string, width: number, height: number): Promise<string> {
-    const res = await fetch("/api/docs", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, width, height }),
-    });
-    const body = (await res.json()) as { doc?: { id: string }; error?: string };
-    if (!res.ok || !body.doc) throw new Error(body.error ?? `Create failed (${res.status})`);
-    return body.doc.id;
+  /** Start a canvas, blank at the given size or from a template. Returns its id. */
+  async createDoc(input: { project: string; name: string; width?: number; height?: number; template?: string }): Promise<string> {
+    return (await this.api<{ doc: { id: string } }>("POST", "/docs", input)).doc.id;
+  }
+
+  /** Rename a canvas or move it to another project without opening it. */
+  async updateDoc(id: string, patch: { name?: string; project?: string }): Promise<void> {
+    const ops: Op[] = [];
+    if (patch.name) ops.push({ type: "rename", name: patch.name });
+    if (patch.project) ops.push({ type: "setProject", project: patch.project });
+    if (ops.length) await this.api("POST", `/docs/${id}/ops`, { ops, author: "ipad" });
+  }
+
+  async renameProject(from: string, to: string): Promise<void> {
+    await Promise.all(this.docs.filter((d) => d.project === from).map((d) => this.updateDoc(d.id, { project: to })));
   }
 
   private async api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -211,10 +217,6 @@ export class SyncClient {
   async deleteTemplate(slug: string): Promise<void> {
     await this.api("DELETE", `/templates/${slug}`);
     await this.refreshTemplates();
-  }
-
-  async createDocFromTemplate(slug: string): Promise<string> {
-    return (await this.api<{ doc: { id: string } }>("POST", "/docs", { template: slug })).doc.id;
   }
 
   clearError(): void {

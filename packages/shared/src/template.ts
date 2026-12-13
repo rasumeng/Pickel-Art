@@ -21,6 +21,8 @@ export interface Template {
   frames: string[];
   frameDurationsMs: number[];
   palette: Color[];
+  /** Only set on marketplace art that ships with the app. */
+  category?: string;
   createdAt: string;
 }
 

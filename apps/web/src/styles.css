@@ -62,7 +62,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-input {
+input, select {
   font: inherit;
   color: inherit;
   background: var(--bg);
@@ -104,7 +104,11 @@ strong { font-weight: 500; }
   padding: 0 16px 0 8px;
   border-bottom: 1px solid var(--line);
 }
-.topbar .brand { justify-self: start; padding: 0 8px; background: none; font-weight: 600; }
+.topbar nav { display: flex; align-items: center; gap: 8px; }
+.topbar a { color: var(--text-2); text-decoration: none; }
+.topbar nav a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; }
+.topbar nav .brand, .topbar nav .current { color: var(--text); }
+.topbar .brand { font-weight: 600; white-space: nowrap; }
 .brand img { width: 32px; height: 32px; image-rendering: pixelated; }
 .topbar .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -130,12 +134,10 @@ strong { font-weight: 500; }
 .projects { display: flex; flex-direction: column; gap: 32px; height: 100%; padding: 24px; overflow: auto; }
 .projects > * { flex-shrink: 0; }
 .new-project { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.new-project h2 { width: 100%; }
 .new-project input { width: 240px; }
 .sizes { display: flex; gap: 4px; }
 .sizes button { padding: 0 12px; font-variant-numeric: tabular-nums; }
 .section-title { margin-bottom: 12px; }
-.projects > .section-title { margin-bottom: -20px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 24px 16px; }
 .project {
   display: flex;
@@ -149,7 +151,38 @@ strong { font-weight: 500; }
   text-decoration: none;
 }
 button.project:not(:disabled):hover { background: none; }
+.project strong, .project .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.folder {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  align-content: start;
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  padding: 8px;
+  background: var(--raised);
+  border-radius: 8px;
+}
+.folder img:only-child { grid-column: span 2; }
+.canvas-item { position: relative; min-width: 0; }
+.canvas-item .icon { position: absolute; right: 0; bottom: 0; background: var(--bg); }
+.project-name {
+  align-self: flex-start;
+  width: min(480px, 100%);
+  height: 48px;
+  margin-left: -12px;
+  font-size: 24px;
+  font-weight: 600;
+  border-color: transparent;
+  background: none;
+}
+.project-name:focus { background: var(--panel); border-color: var(--line); }
+.market-tabs { width: 280px; background: var(--panel); }
+.market-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+.use-dialog > img { align-self: center; width: 192px; aspect-ratio: 1; image-rendering: pixelated; object-fit: contain; background: var(--checker); border-radius: 8px; }
 .project img { margin-bottom: 8px; padding: 12px; border-radius: 8px; }
+.project .folder img { margin: 0; padding: 4px; border-radius: 4px; }
 .project img, .template img, .export-file img, .thumb {
   width: 100%;
   aspect-ratio: 1;
@@ -278,10 +311,10 @@ button.project:not(:disabled):hover { background: none; }
 }
 
 .templates-panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
-.template-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; align-content: start; }
+.template-grid { flex: 1; overflow-y: auto; display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(2, 1fr); gap: 4px; align-content: start; }
 .template { flex-direction: column; gap: 4px; min-width: 0; padding: 4px; }
 .template:not(.selected) { background: none; }
-.template img { border-radius: 4px; }
+.template img { flex-shrink: 0; border-radius: 4px; }
 .template span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .save-template { display: flex; flex-direction: column; gap: 8px; }
 .save-template input { width: 100%; }
@@ -305,7 +338,7 @@ button.project:not(:disabled):hover { background: none; }
 .choice-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .choice-row button { flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 4px; padding: 12px; text-align: left; }
 .field { display: flex; flex-direction: column; gap: 8px; }
-.field input { width: 100px; }
+.field input[type="number"] { width: 100px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .export-results { display: flex; flex-direction: column; gap: 8px; }
 .export-file { display: flex; gap: 12px; align-items: center; background: var(--bg); border-radius: 8px; padding: 12px; }

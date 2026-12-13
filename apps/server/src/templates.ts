@@ -13,6 +13,7 @@ import {
   type Template,
   type TemplateSummary,
 } from "@pickel/shared";
+import { MARKET } from "./market.ts";
 import { NotFoundError } from "./store.ts";
 
 const SLUG = /^[a-z0-9-]+$/;
@@ -30,7 +31,12 @@ export interface SaveTemplateInput {
   height?: number;
 }
 
-/** Templates live as JSON files in `<dataDir>/templates`. */
+const summary = ({ frames, format: _f, ...rest }: Template): TemplateSummary => ({ ...rest, frameCount: frames.length });
+
+/**
+ * The user's templates live as JSON files in `<dataDir>/templates`. The
+ * marketplace art that ships with the app is listed after them, read-only.
+ */
 export class TemplateStore {
   constructor(readonly dir: string) {}
 
@@ -45,21 +51,24 @@ export class TemplateStore {
     for (const name of await fs.readdir(this.dir)) {
       if (!name.endsWith(".json")) continue;
       try {
-        const { frames, format: _f, ...rest } = await this.get(name.slice(0, -5));
-        out.push({ ...rest, frameCount: frames.length });
+        out.push(summary(await this.get(name.slice(0, -5))));
       } catch {
         // ignore unreadable files
       }
     }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    out.sort((a, b) => a.name.localeCompare(b.name));
+    const mine = new Set(out.map((t) => t.slug));
+    return [...out, ...MARKET.filter((t) => !mine.has(t.slug)).map(summary)];
   }
 
   async get(slug: string): Promise<Template> {
     try {
       return JSON.parse(await fs.readFile(this.file(slug), "utf8")) as Template;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") throw new NotFoundError(`No template named ${slug}`);
-      throw err;
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      const market = MARKET.find((t) => t.slug === slug);
+      if (!market) throw new NotFoundError(`No template named ${slug}`);
+      return market;
     }
   }
 

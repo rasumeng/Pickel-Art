@@ -42,6 +42,12 @@ The server only listens on localhost by default. The easy, secure way in from th
 
 Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; npm start`, then open `http://<pc-ip>:4321` on the iPad.
 
+## Projects and the marketplace
+
+A project is a folder of canvases. The home screen shows your four most recent works, then your projects. Open a project to add canvases, tap its name to rename it, or use the **...** button on a canvas to rename it or move it to another project. On disk each canvas is still one JSON file, which records the project it belongs to. Canvases from before projects could hold several go into a project with their own name.
+
+**Marketplace** has ready-made 16x16 art that ships with the app (`apps/server/src/market.ts`) and, under **My templates**, everything you or Claude saved. Pick one to start a canvas from it, or stamp it onto an open canvas from the editor's **Templates** tab.
+
 ## Drawing on the iPad
 
 | Gesture | Action |
@@ -66,11 +72,11 @@ The studio server must be running (`npm start`). Then:
   claude mcp add --scope user pickel-art -- node C:\path\to\pickel-art\apps\mcp\bin.mjs
   ```
 
-Check it with `/mcp` in Claude Code. Then just ask things like *"look at my Hero project and add a sword on a new layer"* or *"save the top-left 16x16 of Level 1 as a template called grass tile"*.
+Check it with `/mcp` in Claude Code. Then just ask things like *"look at the Idle canvas in my Hero project and add a sword on a new layer"* or *"save the top-left 16x16 of Level 1 as a template called grass tile"*.
 
-Tools Claude gets: `list_projects`, `create_project`, `get_project`, `view_canvas` (image + exact pixel grid), `draw_pixels`, `draw_sprite` (ASCII art + color legend), `draw_shape`, `fill_area`, `clear_layer`, `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette`, `export_art`, `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template`.
+Tools Claude gets: `list_projects`, `create_canvas`, `get_canvas`, `view_canvas` (image + exact pixel grid), `draw_pixels`, `draw_sprite` (ASCII art + color legend), `draw_shape`, `fill_area`, `clear_layer`, `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette`, `export_art`, `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template`.
 
-Templates are saved as JSON in `Documents\PickelArt\templates`. On the iPad, open the **Templates** tab in the editor to stamp one onto the canvas or save the current frame as a template; the home screen can start a new canvas from any template.
+Templates are saved as JSON in `Documents\PickelArt\templates`. On the iPad, open the **Templates** tab in the editor to stamp one onto the canvas or save the current frame as a template; the **Marketplace** page can start a new canvas from any template.
 
 If the studio server runs on a different port, set `PICKEL_URL` (for example `http://127.0.0.1:5000`) in the MCP server's environment.
 

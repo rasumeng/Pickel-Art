@@ -132,7 +132,10 @@ export class DocStore extends EventEmitter<StoreEvents> {
       id,
       setTimeout(() => {
         this.saveTimers.delete(id);
-        this.save(id).catch((err) => console.error(`Failed to save ${id}:`, err));
+        this.save(id)
+          // Drawing changes the "recent works" order and previews.
+          .then(() => this.emit("listChanged"))
+          .catch((err) => console.error(`Failed to save ${id}:`, err));
       }, this.saveDelayMs),
     );
   }

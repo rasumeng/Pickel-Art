@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
-import type { ServerMessage, SerializedDoc } from "@pickel/shared";
+import type { ServerMessage, SerializedDoc, TemplateSummary } from "@pickel/shared";
 import { createHttpServer } from "../src/http.ts";
 import { Hub } from "../src/hub.ts";
 import { DocStore } from "../src/store.ts";
@@ -86,6 +86,40 @@ describe("studio server", () => {
     expect(await png("first")).toEqual(await png(doc.frames[0]!.id));
     expect((await png("first")).status).toBe(200);
     expect((await png("nope")).status).toBe(404);
+  });
+
+  it("puts canvases in projects, including ones saved before projects existed", async () => {
+    const doc = await createDoc();
+    expect(doc.project).toBe("Test");
+    const res = await fetch(`${base}/api/docs/${doc.id}/ops`, {
+      method: "POST",
+      body: JSON.stringify({ ops: [{ type: "setProject", project: " Zoo " }] }),
+    });
+    expect(res.status).toBe(200);
+    expect(store.list()[0]).toMatchObject({ project: "Zoo", name: "Test" });
+
+    const { project: _p, ...old } = { ...doc, id: "doc_old", name: "Old pig" };
+    await writeFile(path.join(dir, "projects", "doc_old.json"), JSON.stringify(old));
+    expect((await store.get("doc_old")).project).toBe("Old pig");
+  });
+
+  it("announces the list again after drawing, so recent works stay current", async () => {
+    const doc = await createDoc();
+    const { ws, next } = await connect();
+    await next("docList");
+    const pixels: [number, number, string][] = [[0, 0, "#ff0000"]];
+    await store.apply(doc.id, { type: "setPixels", frameId: doc.frames[0]!.id, layerId: doc.layers[0]!.id, pixels }, "x");
+    expect(await next("docList")).toMatchObject({ docs: [{ id: doc.id }] });
+    ws.close();
+  });
+
+  it("offers marketplace art that can start a canvas but not be deleted", async () => {
+    const { templates } = (await (await fetch(`${base}/api/templates`)).json()) as { templates: TemplateSummary[] };
+    const coin = templates.find((t) => t.slug === "market-coin")!;
+    expect(coin).toMatchObject({ category: "Items", width: 16, height: 16, frameCount: 4 });
+    const res = await fetch(`${base}/api/docs`, { method: "POST", body: JSON.stringify({ template: coin.slug, project: "Shop" }) });
+    expect(((await res.json()) as { doc: SerializedDoc }).doc).toMatchObject({ project: "Shop", name: "Coin" });
+    expect((await fetch(`${base}/api/templates/market-coin`, { method: "DELETE" })).status).toBe(404);
   });
 
   it("broadcasts REST ops live to subscribed sockets", async () => {

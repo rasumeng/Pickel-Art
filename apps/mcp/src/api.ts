@@ -40,7 +40,7 @@ export class StudioApi {
     return deserializeDoc((await this.request<{ doc: SerializedDoc }>("GET", `/docs/${id}`)).doc);
   }
 
-  async createDoc(input: { name: string; width?: number; height?: number; template?: string }): Promise<PixelDoc> {
+  async createDoc(input: { name: string; project?: string; width?: number; height?: number; template?: string }): Promise<PixelDoc> {
     return deserializeDoc((await this.request<{ doc: SerializedDoc }>("POST", "/docs", input)).doc);
   }
 

@@ -13,6 +13,8 @@ export type PixelWrite = [x: number, y: number, color: Color | null];
 export type Op =
   | { type: "setPixels"; frameId: string; layerId: string; pixels: PixelWrite[] }
   | { type: "rename"; name: string }
+  /** Move the canvas to another project folder. */
+  | { type: "setProject"; project: string }
   | { type: "setPalette"; palette: Color[] }
   | { type: "addLayer"; layer: Layer; index?: number }
   | { type: "updateLayer"; layerId: string; patch: Partial<Omit<Layer, "id">> }
@@ -70,6 +72,12 @@ export function applyOp(doc: PixelDoc, op: Op): void {
       const name = op.name.trim();
       if (!name) throw new OpError("Name cannot be empty");
       doc.name = name;
+      return;
+    }
+    case "setProject": {
+      const project = op.project.trim();
+      if (!project) throw new OpError("Project name cannot be empty");
+      doc.project = project;
       return;
     }
     case "setPalette": {
@@ -201,6 +209,8 @@ export function invertOp(doc: PixelDoc, op: Op): Op[] {
     }
     case "rename":
       return [{ type: "rename", name: doc.name }];
+    case "setProject":
+      return [{ type: "setProject", project: doc.project }];
     case "setPalette":
       return [{ type: "setPalette", palette: [...doc.palette] }];
     case "addLayer":

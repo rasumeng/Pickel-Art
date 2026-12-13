@@ -97,12 +97,13 @@ export function createHttpServer(
         return sendJson(res, 200, { docs: store.list() });
 
       case "POST /docs": {
-        const b = await body<{ name?: string; width?: number; height?: number; template?: string }>();
+        const b = await body<{ name?: string; project?: string; width?: number; height?: number; template?: string }>();
         const template = b.template ? await templates.get(b.template) : null;
         try {
           const doc = await store.create(
             {
               name: String(b.name ?? template?.name ?? "Untitled"),
+              project: b.project === undefined ? undefined : String(b.project),
               width: Number(template?.width ?? b.width ?? 32),
               height: Number(template?.height ?? b.height ?? 32),
             },
