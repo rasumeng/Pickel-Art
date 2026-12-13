@@ -191,3 +191,23 @@ input {
   image-rendering: pixelated;
   background: repeating-conic-gradient(#2c2e44 0% 25%, #3a3d55 0% 50%) 0 0 / 8px 8px;
 }
+
+.tabs { display: flex; gap: 4px; }
+.tabs button { flex: 1; padding: 6px; font-size: 13px; }
+.templates-panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.template-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; align-content: start; }
+.template { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; }
+.template img, .template-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(#2c2e44 0% 25%, #3a3d55 0% 50%) 0 0 / 8px 8px;
+  border-radius: 6px;
+}
+.template-card img { max-width: 120px; }
+.template span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.save-template { display: flex; flex-direction: column; gap: 6px; }
+.save-template input[type="checkbox"] { width: auto; }
+.section-title { margin: 0; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.template-card { text-align: left; align-items: flex-start; border: none; }

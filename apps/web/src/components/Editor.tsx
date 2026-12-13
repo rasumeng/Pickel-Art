@@ -1,9 +1,10 @@
-import type { Color } from "@pickel/shared";
+import type { Color, Template } from "@pickel/shared";
 import { useEffect, useMemo, useState } from "react";
 import { History } from "../history.ts";
 import { useSync } from "../useSync.ts";
 import { LayersPanel } from "./LayersPanel.tsx";
 import { Stage, type Tool } from "./Stage.tsx";
+import { TemplatesPanel } from "./TemplatesPanel.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { TOOL_KEYS, Toolbar } from "./Toolbar.tsx";
 
@@ -17,6 +18,8 @@ export function Editor() {
   const [fitKey, setFitKey] = useState(0);
   const [layerPick, setLayerId] = useState<string | null>(null);
   const [framePick, setFrameId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"layers" | "templates">("layers");
+  const [stamp, setStamp] = useState<Template | null>(null);
 
   // Undo history is per document and per device.
   const history = useMemo(() => new History(sync), [sync, doc?.id]);
@@ -78,9 +81,32 @@ export function Editor() {
         showGrid={showGrid}
         history={history}
         fitKey={fitKey}
+        stamp={stamp}
         onPickColor={setColor}
       />
-      <LayersPanel doc={doc} layerId={layerId} setLayerId={setLayerId} history={history} />
+      <aside className="side-panel">
+        <div className="tabs">
+          <button className={panel === "layers" ? "selected" : ""} onClick={() => setPanel("layers")}>
+            Layers
+          </button>
+          <button className={panel === "templates" ? "selected" : ""} onClick={() => setPanel("templates")}>
+            Templates
+          </button>
+        </div>
+        {panel === "layers" ? (
+          <LayersPanel doc={doc} layerId={layerId} setLayerId={setLayerId} history={history} />
+        ) : (
+          <TemplatesPanel
+            doc={doc}
+            frameId={frameId}
+            selected={tool === "stamp" ? (stamp?.slug ?? null) : null}
+            onSelect={(t) => {
+              setStamp(t);
+              setTool("stamp");
+            }}
+          />
+        )}
+      </aside>
       <Timeline doc={doc} revision={sync.revision} frameId={frameId} setFrameId={setFrameId} history={history} />
     </div>
   );

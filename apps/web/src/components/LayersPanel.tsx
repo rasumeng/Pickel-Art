@@ -34,8 +34,7 @@ export function LayersPanel({ doc, layerId, setLayerId, history }: Props) {
     active && history.do({ type: "moveLayer", layerId: active.id, index: index + delta });
 
   return (
-    <aside className="side-panel">
-      <h3>Layers</h3>
+    <>
       <div className="layer-list">
         {[...doc.layers].reverse().map((layer) => (
           <div
@@ -92,6 +91,6 @@ export function LayersPanel({ doc, layerId, setLayerId, history }: Props) {
         <button onClick={() => active && setRenaming(active.id)} title="Rename">✎</button>
         <button onClick={removeLayer} disabled={doc.layers.length <= 1} title="Delete layer">🗑</button>
       </div>
-    </aside>
+    </>
   );
 }

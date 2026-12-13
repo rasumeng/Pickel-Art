@@ -5,3 +5,5 @@ export * from "./id.ts";
 export * from "./ops.ts";
 export * from "./protocol.ts";
 export * from "./raster.ts";
+export * from "./composite.ts";
+export * from "./template.ts";

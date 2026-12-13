@@ -1,11 +1,18 @@
 import { createReadStream, promises as fs } from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { OpError, serializeDoc, type Op } from "@pickel/shared";
+import { base64ToBytes, compositeRgba, OpError, serializeDoc, stampOps, type Op, type StampInput } from "@pickel/shared";
 import type { Config } from "./config.ts";
 import type { Hub } from "./hub.ts";
 import { SERVER_VERSION } from "./hub.ts";
+import { encodePng } from "./png.ts";
 import { NotFoundError, type DocStore } from "./store.ts";
+import {
+  BadRequestError,
+  initDocFromTemplate,
+  type SaveTemplateInput,
+  type TemplateStore,
+} from "./templates.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -44,12 +51,12 @@ async function readJson(req: http.IncomingMessage, limit = 8 * 1024 * 1024): Pro
   }
 }
 
-export function createHttpServer(config: Config, store: DocStore, hub: Hub): http.Server {
+export function createHttpServer(config: Config, store: DocStore, hub: Hub, templates: TemplateStore): http.Server {
   const server = http.createServer((req, res) => {
     handle(req, res).catch((err) => {
       if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
       if (err instanceof NotFoundError) return sendJson(res, 404, { error: err.message });
-      if (err instanceof OpError) return sendJson(res, 400, { error: err.message });
+      if (err instanceof OpError || err instanceof BadRequestError) return sendJson(res, 400, { error: err.message });
       console.error(err);
       sendJson(res, 500, { error: "Internal server error" });
     });
@@ -64,44 +71,100 @@ export function createHttpServer(config: Config, store: DocStore, hub: Hub): htt
     const url = new URL(req.url ?? "/", "http://x");
     const parts = url.pathname.split("/").filter(Boolean);
 
-    if (parts[0] === "api") {
-      const [, resource, id, sub] = parts;
-      const method = req.method ?? "GET";
+    if (parts[0] === "api") return handleApi(req, res, url, parts.slice(1));
+    return serveStatic(url.pathname, res);
+  }
 
-      if (resource === "health" && method === "GET") {
+  async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[]) {
+    const method = req.method ?? "GET";
+    const route = `${method} /${parts.map((p, i) => (i % 2 === 1 ? ":" : p)).join("/")}`;
+    const [, id, , sub] = parts;
+    const body = async <T>() => (await readJson(req)) as T;
+
+    switch (route) {
+      case "GET /health":
         return sendJson(res, 200, { ok: true, version: SERVER_VERSION, dataDir: store.dataDir });
-      }
-      if (resource === "docs" && !id && method === "GET") {
+
+      case "GET /docs":
         return sendJson(res, 200, { docs: store.list() });
-      }
-      if (resource === "docs" && !id && method === "POST") {
-        const body = (await readJson(req)) as { name?: string; width?: number; height?: number };
+
+      case "POST /docs": {
+        const b = await body<{ name?: string; width?: number; height?: number; template?: string }>();
+        const template = b.template ? await templates.get(b.template) : null;
         try {
-          const doc = await store.create({
-            name: String(body.name ?? "Untitled"),
-            width: Number(body.width ?? 32),
-            height: Number(body.height ?? 32),
-          });
+          const doc = await store.create(
+            {
+              name: String(b.name ?? template?.name ?? "Untitled"),
+              width: Number(template?.width ?? b.width ?? 32),
+              height: Number(template?.height ?? b.height ?? 32),
+            },
+            template ? (d) => initDocFromTemplate(d, template) : undefined,
+          );
           return sendJson(res, 201, { doc: serializeDoc(doc) });
         } catch (err) {
           throw new HttpError(400, (err as Error).message);
         }
       }
-      if (resource === "docs" && id && !sub && method === "GET") {
-        return sendJson(res, 200, { doc: serializeDoc(await store.get(id)) });
-      }
-      if (resource === "docs" && id && sub === "ops" && method === "POST") {
-        const body = (await readJson(req)) as { ops?: Op[]; author?: string };
-        if (!Array.isArray(body.ops)) throw new HttpError(400, "Expected { ops: Op[] }");
-        const author = String(body.author ?? "api");
-        let version = 0;
-        for (const op of body.ops) version = await store.apply(id, op, author);
+
+      case "GET /docs/:":
+        return sendJson(res, 200, { doc: serializeDoc(await store.get(id!)) });
+
+      case "POST /docs/:/ops": {
+        const b = await body<{ ops?: Op[]; author?: string }>();
+        if (!Array.isArray(b.ops)) throw new HttpError(400, "Expected { ops: Op[] }");
+        const version = await store.applyAll(id!, b.ops, String(b.author ?? "api"));
         return sendJson(res, 200, { version });
       }
-      throw new HttpError(404, `No route ${method} ${url.pathname}`);
-    }
 
-    return serveStatic(url.pathname, res);
+      case "POST /docs/:/stamp": {
+        const b = await body<StampInput & { template?: string; author?: string }>();
+        if (!b.template) throw new HttpError(400, "Expected { template }");
+        const doc = await store.get(id!);
+        const ops = stampOps(doc, await templates.get(b.template), b);
+        const version = await store.applyAll(id!, ops, String(b.author ?? "api"));
+        return sendJson(res, 200, { version, opsApplied: ops.length });
+      }
+
+      case "GET /docs/:/frames/:": {
+        // GET /api/docs/<id>/frames/<frameId>.png?scale=8&layers=a,b
+        const frameId = sub!.replace(/\.png$/, "");
+        const doc = await store.get(id!);
+        if (!doc.frames.some((f) => f.id === frameId)) throw new NotFoundError(`No frame ${frameId}`);
+        const layers = url.searchParams.get("layers")?.split(",").filter(Boolean);
+        const scale = Math.min(32, Math.max(1, Number(url.searchParams.get("scale") ?? 1) || 1));
+        const png = encodePng(compositeRgba(doc, frameId, layers), doc.width, doc.height, scale);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+        return void res.end(png);
+      }
+
+      case "GET /templates":
+        return sendJson(res, 200, { templates: await templates.list() });
+
+      case "POST /templates": {
+        const b = await body<SaveTemplateInput & { docId?: string }>();
+        if (!b.docId) throw new HttpError(400, "Expected { docId, name }");
+        const t = await templates.saveFromDoc(await store.get(b.docId), b);
+        hub.broadcast({ type: "templatesChanged" });
+        const { frames, format: _f, ...summary } = t;
+        return sendJson(res, 201, { template: { ...summary, frameCount: frames.length } });
+      }
+
+      case "GET /templates/:": {
+        const slug = id!.replace(/\.png$/, "");
+        const t = await templates.get(slug);
+        if (!id!.endsWith(".png")) return sendJson(res, 200, { template: t });
+        const scale = Math.min(32, Math.max(1, Number(url.searchParams.get("scale") ?? 1) || 1));
+        const frame = Math.min(t.frames.length - 1, Math.max(0, Number(url.searchParams.get("frame") ?? 0) || 0));
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+        return void res.end(encodePng(base64ToBytes(t.frames[frame]!), t.width, t.height, scale));
+      }
+
+      case "DELETE /templates/:":
+        await templates.delete(id!);
+        hub.broadcast({ type: "templatesChanged" });
+        return sendJson(res, 200, { ok: true });
+    }
+    throw new HttpError(404, `No route ${method} ${url.pathname}`);
   }
 
   async function serveStatic(pathname: string, res: http.ServerResponse): Promise<void> {

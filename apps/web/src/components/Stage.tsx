@@ -4,6 +4,10 @@ import {
   linePoints,
   pickColor,
   rectPoints,
+  rgbaToColor,
+  base64ToBytes,
+  stampOps,
+  type Template,
   type Color,
   type PixelDoc,
   type PixelWrite,
@@ -13,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { History } from "../history.ts";
 import { compositeFrame } from "../render.ts";
 
-export type Tool = "pencil" | "eraser" | "fill" | "picker" | "line" | "rect" | "ellipse";
+export type Tool = "pencil" | "eraser" | "fill" | "picker" | "line" | "rect" | "ellipse" | "stamp";
 
 interface Props {
   doc: PixelDoc;
@@ -27,6 +31,8 @@ interface Props {
   history: History;
   /** Changing this resets zoom/pan to fit. */
   fitKey: number;
+  /** Template placed by the stamp tool. */
+  stamp: Template | null;
   onPickColor: (color: Color) => void;
 }
 
@@ -87,7 +93,7 @@ function checker(): HTMLCanvasElement {
  * undoes, three-finger tap redoes.
  */
 export function Stage(props: Props) {
-  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, fitKey, onPickColor } = props;
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, fitKey, stamp, onPickColor } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
@@ -273,9 +279,29 @@ export function Stage(props: Props) {
     return ellipsePoints(x0, y0, x1, y1, filled);
   }
 
+  /** Top-left corner that centers the stamp template on pixel p. */
+  function stampOrigin(t: Template, p: Point): Point {
+    return [p[0] - Math.floor(t.width / 2), p[1] - Math.floor(t.height / 2)];
+  }
+
+  function stampPreview(t: Template, p: Point): PixelWrite[] {
+    const [ox, oy] = stampOrigin(t, p);
+    const rgba = base64ToBytes(t.frames[0]!);
+    const out: PixelWrite[] = [];
+    for (let ty = 0; ty < t.height; ty++) {
+      for (let tx = 0; tx < t.width; tx++) {
+        const o = (ty * t.width + tx) * 4;
+        const c = rgbaToColor(rgba[o]!, rgba[o + 1]!, rgba[o + 2]!, rgba[o + 3]!);
+        if (c && inBounds([ox + tx, oy + ty])) out.push([ox + tx, oy + ty, c]);
+      }
+    }
+    return out;
+  }
+
   function startDraw(e: React.PointerEvent) {
     const p = toPixel(e);
-    const { tool, color, frameId, layerId } = live.current;
+    const { tool, color, frameId, layerId, stamp } = live.current;
+    if (tool === "stamp" && !stamp) return; // template still loading
     if (tool === "fill") {
       if (inBounds(p)) {
         const pixels = floodFill(doc, frameId, layerId, p[0], p[1], color);
@@ -303,6 +329,12 @@ export function Stage(props: Props) {
         if (!d.raf) d.raf = requestAnimationFrame(flush);
         return;
       }
+      case "stamp": {
+        d.last = p;
+        const t = live.current.stamp;
+        if (t) setPreview(stampPreview(t, p));
+        return;
+      }
       case "picker": {
         if (inBounds(p)) {
           const c = pickColor(doc, frameId, p[0], p[1]);
@@ -326,6 +358,17 @@ export function Stage(props: Props) {
       flush();
       drawing.current = null;
       history.end();
+    } else if (d.tool === "stamp") {
+      setPreview(null);
+      const { stamp: t, frameId, layerId } = live.current;
+      if (!t) return;
+      const [x, y] = stampOrigin(t, d.last ?? d.start);
+      try {
+        const ops = stampOps(doc, t, { x, y, frameId, layerId });
+        if (ops.length) history.do(...ops);
+      } catch (err) {
+        console.error(err);
+      }
     } else if (d.tool === "line" || d.tool === "rect" || d.tool === "ellipse") {
       setPreview(null);
       const { color, frameId, layerId } = live.current;

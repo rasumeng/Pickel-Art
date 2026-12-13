@@ -98,8 +98,9 @@ export class DocStore extends EventEmitter<StoreEvents> {
     return doc;
   }
 
-  async create(options: CreateDocOptions): Promise<PixelDoc> {
+  async create(options: CreateDocOptions, init?: (doc: PixelDoc) => void): Promise<PixelDoc> {
     const doc = createDoc(options);
+    init?.(doc);
     this.docs.set(doc.id, doc);
     await this.save(doc.id);
     this.emit("listChanged");
@@ -116,6 +117,13 @@ export class DocStore extends EventEmitter<StoreEvents> {
     this.emit("op", id, op, doc.version, author);
     if (op.type !== "setPixels") this.emit("listChanged");
     return doc.version;
+  }
+
+  /** Apply several ops in order. Stops at the first invalid one. */
+  async applyAll(id: string, ops: Op[], author: string): Promise<number> {
+    let version = (await this.get(id)).version;
+    for (const op of ops) version = await this.apply(id, op, author);
+    return version;
   }
 
   private scheduleSave(id: string): void {

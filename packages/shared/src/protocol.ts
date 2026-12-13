@@ -21,4 +21,5 @@ export type ServerMessage =
   /** An op from someone else. */
   | { type: "op"; docId: string; op: Op; version: number; author: string }
   | { type: "docList"; docs: DocSummary[] }
+  | { type: "templatesChanged" }
   | { type: "error"; error: string };

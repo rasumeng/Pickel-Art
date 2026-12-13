@@ -41,6 +41,34 @@ export function ProjectList() {
         {error && <p className="error">{error}</p>}
       </section>
 
+      {sync.templates.length > 0 && (
+        <section>
+          <h2 className="section-title">Start from a template</h2>
+          <div className="grid">
+            {sync.templates.map((t) => (
+              <button
+                key={t.slug}
+                className="card project template-card"
+                onClick={async () => {
+                  try {
+                    location.hash = `#/doc/${await sync.createDocFromTemplate(t.slug)}`;
+                  } catch (err) {
+                    setError((err as Error).message);
+                  }
+                }}
+              >
+                <img src={`/api/templates/${t.slug}.png?scale=4&v=${encodeURIComponent(t.createdAt)}`} alt="" />
+                <strong>{t.name}</strong>
+                <span className="muted small">
+                  {t.width}×{t.height} · {t.frameCount} frame{t.frameCount === 1 ? "" : "s"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <h2 className="section-title">Projects</h2>
       <section className="grid">
         {sync.docs.length === 0 && <p className="muted">No projects yet. Make your first canvas!</p>}
         {sync.docs.map((d) => (

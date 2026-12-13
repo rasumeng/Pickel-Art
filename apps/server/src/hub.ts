@@ -94,6 +94,10 @@ export class Hub {
     }
   }
 
+  broadcast(msg: ServerMessage): void {
+    for (const c of this.clients) this.send(c, msg);
+  }
+
   close(): void {
     for (const c of this.clients) c.socket.close(1001, "Server shutting down");
     this.wss.close();

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "pickel-art": {
+      "command": "node",
+      "args": ["apps/mcp/bin.mjs"],
+      "env": {
+        "PICKEL_URL": "http://127.0.0.1:4321"
+      }
+    }
+  }
+}

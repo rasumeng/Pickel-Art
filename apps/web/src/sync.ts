@@ -7,6 +7,8 @@ import {
   type Op,
   type PixelDoc,
   type ServerMessage,
+  type Template,
+  type TemplateSummary,
 } from "@pickel/shared";
 
 export type ConnectionState = "connecting" | "online" | "offline";
@@ -24,6 +26,8 @@ type Listener = () => void;
 export class SyncClient {
   state: ConnectionState = "connecting";
   docs: DocSummary[] = [];
+  templates: TemplateSummary[] = [];
+  private templateCache = new Map<string, Template>();
   doc: PixelDoc | null = null;
   lastError: string | null = null;
 
@@ -66,6 +70,7 @@ export class SyncClient {
       this.state = "online";
       this.send({ type: "hello", clientName: "ipad" });
       if (this.docId) this.send({ type: "subscribe", docId: this.docId });
+      void this.refreshTemplates();
       this.changed();
     };
     socket.onmessage = (event) => this.onMessage(JSON.parse(event.data as string) as ServerMessage);
@@ -116,6 +121,10 @@ export class SyncClient {
       case "error":
         this.lastError = msg.error;
         break;
+      case "templatesChanged":
+        this.templateCache.clear();
+        void this.refreshTemplates();
+        return;
     }
     this.changed();
   }
@@ -163,6 +172,49 @@ export class SyncClient {
     const body = (await res.json()) as { doc?: { id: string }; error?: string };
     if (!res.ok || !body.doc) throw new Error(body.error ?? `Create failed (${res.status})`);
     return body.doc.id;
+  }
+
+  private async api<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { "content-type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
+    return json;
+  }
+
+  async refreshTemplates(): Promise<void> {
+    try {
+      this.templates = (await this.api<{ templates: TemplateSummary[] }>("GET", "/templates")).templates;
+      this.changed();
+    } catch {
+      // offline; keep the old list
+    }
+  }
+
+  async getTemplate(slug: string): Promise<Template> {
+    let t = this.templateCache.get(slug);
+    if (!t) {
+      t = (await this.api<{ template: Template }>("GET", `/templates/${slug}`)).template;
+      this.templateCache.set(slug, t);
+    }
+    return t;
+  }
+
+  async saveTemplate(docId: string, name: string, frameIds: string[]): Promise<void> {
+    await this.api("POST", "/templates", { docId, name, frameIds });
+    await this.refreshTemplates();
+  }
+
+  async deleteTemplate(slug: string): Promise<void> {
+    await this.api("DELETE", `/templates/${slug}`);
+    await this.refreshTemplates();
+  }
+
+  async createDocFromTemplate(slug: string): Promise<string> {
+    return (await this.api<{ doc: { id: string } }>("POST", "/docs", { template: slug })).doc.id;
   }
 
   clearError(): void {
