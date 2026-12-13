@@ -1,100 +1,79 @@
-# Pickel Art 🥒
+<img src="apps/web/public/icon-192.png" width="96" align="right" alt="Pickel Art's logo, a pixel art pickle">
 
-Draw pixel art on your iPad, have it saved straight to your PC, and let Claude Code draw with you.
+# Pickel Art
 
-```
- iPad (home-screen web app) ──wss──┐
-                                   ├── Studio server on your PC ── saves to Documents\PickelArt
- Claude Code ── MCP (stdio) ───────┘        (Node, port 4321)
-```
+A pixel art studio for the iPad that saves to your own PC and lets Claude draw on the same canvas with you, live.
 
-- **apps/web**: the iPad app (Vite + React + canvas). Installable to the home screen, works with Apple Pencil.
-- **apps/server**: the studio server. Stores projects as JSON files, syncs every change live over WebSocket, and exposes a REST API (the MCP server will use it so Claude's strokes show up on the iPad in real time).
-- **apps/mcp**: the MCP server Claude Code launches. It talks to the studio server, so everything Claude draws shows up on the iPad live.
-- **packages/shared**: the document model and ops shared by both (frames and layers built in).
+![Opening a project, then Claude's tools adding a halo and flowers to a pixel sheep while the canvas is open](docs/demo.gif)
 
-## Run it on your PC (Windows)
+<sub>The halo and flowers are drawn through the app's own MCP server. For this recording a script made the tool calls.</sub>
 
-Needs Node 22+.
+## Why
 
-```powershell
-npm install
-npm run build   # build the iPad app
-npm start       # studio server on http://127.0.0.1:4321
-```
+My drawing app had no pixel brush. Instead of downloading another app, I wanted one where the art lands on my computer as I draw, and where I can ask Claude to add a sword, save a template or export a sprite sheet without leaving the canvas.
 
-Projects are saved to `%USERPROFILE%\Documents\PickelArt\projects`. Change that with the `PICKEL_DATA_DIR` environment variable.
+## What it does
 
-For development with hot reload, use `npm run dev` instead (Vite on port 5173, proxying to the server).
+- **Draws like a native app.** Apple Pencil draws while fingers pan, zoom, and tap to undo. It installs to the home screen.
+- **Keeps projects as folders.** Each project is a real folder on the PC, and in the app it takes its color from the art inside.
+- **Animates.** Layers, frames, onion skin and playback, with export to PNG, GIF or a sprite sheet with JSON for game engines.
+- **Shares the canvas with Claude.** 20 MCP tools let Claude look at a canvas, draw on its own layer, and save and reuse templates. Every change shows up on the iPad as it happens.
+- **Comes with a marketplace.** 22 ready-made sprites and tiles, next to your own saved templates.
 
-## Open it on your iPad
-
-The server only listens on localhost by default. The easy, secure way in from the iPad is [Tailscale](https://tailscale.com/download), which also gives you HTTPS (needed for a proper home-screen app):
-
-1. Install Tailscale on the PC and the iPad and sign in to the same account.
-2. In the Tailscale admin console, turn on **MagicDNS** and **HTTPS certificates** (DNS page).
-3. On the PC, run:
-   ```powershell
-   tailscale serve --bg 4321      # or 5173 while using `npm run dev`
-   ```
-   It prints a URL like `https://your-pc.tailXXXX.ts.net`.
-4. Open that URL in Safari on the iPad, tap **Share → Add to Home Screen**.
-
-Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; npm start`, then open `http://<pc-ip>:4321` on the iPad.
-
-## Drawing on the iPad
-
-| Gesture | Action |
+| | |
 | --- | --- |
-| Apple Pencil | Draw with the current tool |
-| One finger | Draws until you use the Pencil, then pans |
-| Two-finger pinch / drag | Zoom and pan |
-| Two-finger tap | Undo |
-| Three-finger tap | Redo |
+| ![Home screen with project folders and recent works](docs/home.png) | ![Editor with tools, canvas, layer stack and timeline](docs/editor.png) |
+| ![Inside a project folder](docs/project.png) | ![Marketplace of ready-made pixel art](docs/marketplace.png) |
 
-Keyboard (PC or iPad keyboard): **B** pencil, **E** eraser, **G** fill, **I** picker, **L** line, **U** rectangle, **O** ellipse, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** redo.
+## How it works
 
-## Drawing with Claude (MCP)
+```mermaid
+flowchart LR
+  ipad["iPad app<br>React + canvas"] <-- "WebSocket: ops" --> server["Studio server<br>Node"]
+  claude["Claude Code"] <-- "MCP over stdio" --> mcp["MCP server"]
+  mcp <-- "REST: ops" --> server
+  server <--> disk[("Files on your PC")]
+```
 
-The studio server must be running (`npm start`). Then:
+Every edit, from a pencil stroke to moving a layer, is a small **op** defined once in `packages/shared`. The iPad, the server and Claude's tools all use the same ops, and that decision carries most of the design:
 
-- **Inside this repo:** the included `.mcp.json` registers the server automatically. Open Claude Code in the `pickel-art` folder and approve the `pickel-art` server when asked.
-- **From anywhere:** register it once for your user (use your real path):
-  ```powershell
-  claude mcp add --scope user pickel-art -- node C:\path\to\pickel-art\apps\mcp\bin.mjs
-  ```
+- **Live sync.** The iPad applies an op right away and sends it to the server, which applies it, saves it and passes it on to everyone else viewing the canvas. If the server rejects an op, the iPad reloads the server's copy.
+- **Undo that respects collaborators.** Before an op is applied, its inverse is worked out and stored. Undo sends that inverse, so it takes back your change and keeps what Claude drew elsewhere in the meantime.
+- **Nothing half-saved.** Canvases are written to a temporary file and renamed into place. Saves of one canvas never overlap, and retries cover Windows briefly locking a file.
+- **PNG and GIF encoders written for this project.** The GIF encoder uses the art's exact colors whenever there are 255 or fewer, so exported pixels keep their color.
+- **Tools built for a model.** `view_canvas` returns an image and a character grid, so Claude can read exact pixels. A canvas name that matches more than one canvas is refused with a list, because guessing could draw over the wrong art.
 
-Check it with `/mcp` in Claude Code. Then just ask things like *"look at my Hero project and add a sword on a new layer"* or *"save the top-left 16x16 of Level 1 as a template called grass tile"*.
+| Package | What's in it |
+| --- | --- |
+| [`packages/shared`](packages/shared) | Document model, ops and their inverses, drawing algorithms |
+| [`apps/server`](apps/server) | WebSocket sync, REST API, storage, exporters |
+| [`apps/web`](apps/web) | The iPad app: React 19, Vite, one `<canvas>`, plain CSS |
+| [`apps/mcp`](apps/mcp) | The MCP server Claude Code launches |
 
-Tools Claude gets: `list_projects`, `create_project`, `get_project`, `view_canvas` (image + exact pixel grid), `draw_pixels`, `draw_sprite` (ASCII art + color legend), `draw_shape`, `fill_area`, `clear_layer`, `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette`, `export_art`, `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template`.
+TypeScript throughout. Vitest covers the ops and their inverses, the server over real HTTP and WebSocket connections, file storage, the GIF encoder, and the MCP tools end to end.
 
-Templates are saved as JSON in `Documents\PickelArt\templates`. On the iPad, open the **Templates** tab in the editor to stamp one onto the canvas or save the current frame as a template; the home screen can start a new canvas from any template.
+## Try it
 
-If the studio server runs on a different port, set `PICKEL_URL` (for example `http://127.0.0.1:5000`) in the MCP server's environment.
+Needs Node 22 or newer.
 
-## Animation and export
+```sh
+npm install
+npm run build
+npm start        # then open http://127.0.0.1:4321
+```
 
-- **▷** in the timeline plays the animation using each frame's duration (Space on a keyboard). **🧅** shows the previous and next frames faintly while you draw.
-- **Export** (top right of the editor) saves to `Documents\PickelArt\exports` on your PC, and gives you a link to download it to the iPad too:
-  - **PNG** of the current frame
-  - **GIF**, animated and looping, exact colors, transparent background
-  - **Sprite sheet** PNG plus a JSON file with each frame's rectangle and duration (for game engines)
-- Pick a scale (1x to 16x) so the pixels stay crisp when posted or imported. Re-exporting overwrites the same file names.
-- Claude can export too, with the `export_art` tool.
-
-## Scripts
+It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Server + Vite dev server with hot reload |
-| `npm run build` | Build the iPad app into `apps/web/dist` |
-| `npm start` | Run the studio server (serves the built app) |
-| `npm test` | Unit and server integration tests |
+| `npm run dev` | Server and app with hot reload |
+| `npm test` | Run the tests |
 | `npm run typecheck` | Type-check every package |
 
-## Roadmap
+## Credits
 
-1. ✅ Foundation: monorepo, studio server, live sync, iPad app shell
-2. ✅ Drawing tools: fill, line, shapes, picker, undo/redo, zoom/pan, layers and frames UI
-3. ✅ MCP server so Claude can open projects, draw, and save templates and palettes
-4. ✅ Animation preview, onion skin, export to PNG, sprite sheets and GIF
+Made by [Robert Asumeng](https://github.com/rasumeng), built with [Claude Code](https://claude.com/claude-code). Icons are [Lucide](https://lucide.dev). Type is [Jersey 10](https://fonts.google.com/specimen/Jersey+10) and [Familjen Grotesk](https://fonts.google.com/specimen/Familjen+Grotesk).
+
+## License
+
+[MIT](LICENSE)

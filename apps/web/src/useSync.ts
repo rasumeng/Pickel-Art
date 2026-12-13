@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { SyncClient } from "./sync.ts";
 
 let client: SyncClient | null = null;
@@ -18,15 +18,13 @@ export function useSync(): SyncClient {
   return c;
 }
 
-/** Read the doc id from the URL hash: #/doc/<id> */
-export function useHashRoute(onChange: (docId: string | null) => void): void {
-  useEffect(() => {
-    const read = () => {
-      const m = /^#\/doc\/([a-z0-9_]+)$/.exec(location.hash);
-      onChange(m?.[1] ?? null);
-    };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [onChange]);
+/** The URL hash, which is the app's router: #/doc/<id>, #/project/<name>, #/market, or empty for home. */
+export function useHash(): string {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("hashchange", cb);
+      return () => window.removeEventListener("hashchange", cb);
+    },
+    () => location.hash,
+  );
 }

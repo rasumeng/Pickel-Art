@@ -21,6 +21,7 @@ export interface Frame {
 
 export interface DocSummary {
   id: string;
+  project: string;
   name: string;
   width: number;
   height: number;
@@ -36,6 +37,8 @@ export interface DocSummary {
  */
 export interface PixelDoc {
   id: string;
+  /** Name of the project folder this canvas is in. A project is just every canvas sharing this name. */
+  project: string;
   name: string;
   width: number;
   height: number;
@@ -56,12 +59,25 @@ export interface SerializedDoc extends Omit<PixelDoc, "cels"> {
   cels: Record<string, string>;
 }
 
+/** Turn a project or canvas name into a name Windows, macOS and Linux all accept. */
+export function safeFileName(name: string): string {
+  const clean = name
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
+    .slice(0, 80)
+    .replace(/[. ]+$/, "")
+    .trim();
+  if (!clean) return "Untitled";
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(clean) ? `${clean}_` : clean;
+}
+
 export function celKey(frameId: string, layerId: string): string {
   return `${frameId}:${layerId}`;
 }
 
 export interface CreateDocOptions {
   name: string;
+  /** Default: a project with the same name as the canvas. */
+  project?: string;
   width: number;
   height: number;
   palette?: Color[];
@@ -75,12 +91,14 @@ export function validateSize(width: number, height: number): void {
   }
 }
 
-export function createDoc({ name, width, height, palette }: CreateDocOptions): PixelDoc {
+export function createDoc({ name, project, width, height, palette }: CreateDocOptions): PixelDoc {
   validateSize(width, height);
   const now = new Date().toISOString();
+  const cleanName = name.trim() || "Untitled";
   return {
     id: newId("doc"),
-    name: name.trim() || "Untitled",
+    project: project?.trim() || cleanName,
+    name: cleanName,
     width,
     height,
     palette: palette ? [...palette] : [...DEFAULT_PALETTE],
@@ -128,12 +146,14 @@ export function deserializeDoc(data: SerializedDoc): PixelDoc {
     cels.set(key, new Uint8ClampedArray(bytes.buffer));
   }
   const { format: _f, cels: _c, ...rest } = data;
-  return { ...rest, cels };
+  // Files saved before projects could hold several canvases have no project.
+  return { ...rest, project: data.project ?? data.name, cels };
 }
 
 export function summarize(doc: PixelDoc): DocSummary {
   return {
     id: doc.id,
+    project: doc.project,
     name: doc.name,
     width: doc.width,
     height: doc.height,

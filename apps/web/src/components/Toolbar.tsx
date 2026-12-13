@@ -1,15 +1,32 @@
 import { normalizeColor, type Color, type PixelDoc } from "@pickel/shared";
+import {
+  Circle,
+  Contrast,
+  Eraser,
+  Grid3x3,
+  Minus,
+  PaintBucket,
+  Pencil,
+  Pipette,
+  Plus,
+  RectangleHorizontal,
+  Redo2,
+  Slash,
+  Square,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import type { History } from "../history.ts";
 import type { Tool } from "./Stage.tsx";
 
-const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
-  { id: "pencil", icon: "✏️", label: "Pencil", key: "B" },
-  { id: "eraser", icon: "🩹", label: "Eraser", key: "E" },
-  { id: "fill", icon: "🪣", label: "Fill", key: "G" },
-  { id: "picker", icon: "💧", label: "Color picker", key: "I" },
-  { id: "line", icon: "╱", label: "Line", key: "L" },
-  { id: "rect", icon: "▭", label: "Rectangle", key: "U" },
-  { id: "ellipse", icon: "◯", label: "Ellipse", key: "O" },
+const TOOLS: { id: Tool; icon: LucideIcon; label: string; key: string }[] = [
+  { id: "pencil", icon: Pencil, label: "Pencil", key: "B" },
+  { id: "eraser", icon: Eraser, label: "Eraser", key: "E" },
+  { id: "fill", icon: PaintBucket, label: "Fill", key: "G" },
+  { id: "picker", icon: Pipette, label: "Color picker", key: "I" },
+  { id: "line", icon: Slash, label: "Line", key: "L" },
+  { id: "rect", icon: RectangleHorizontal, label: "Rectangle", key: "U" },
+  { id: "ellipse", icon: Circle, label: "Ellipse", key: "O" },
 ];
 
 export const TOOL_KEYS: Record<string, Tool> = Object.fromEntries(TOOLS.map((t) => [t.key.toLowerCase(), t.id]));
@@ -24,11 +41,14 @@ interface Props {
   setFilled: (f: boolean) => void;
   showGrid: boolean;
   setShowGrid: (g: boolean) => void;
+  lightBackdrop: boolean;
+  setLightBackdrop: (l: boolean) => void;
   history: History;
-  onFit: () => void;
 }
 
-export function Toolbar({ doc, tool, setTool, color, setColor, filled, setFilled, showGrid, setShowGrid, history, onFit }: Props) {
+export function Toolbar(props: Props) {
+  const { doc, tool, setTool, color, setColor, filled, setFilled, showGrid, setShowGrid, history } = props;
+  const { lightBackdrop, setLightBackdrop } = props;
   const inPalette = doc.palette.includes(color);
   const shapeTool = tool === "rect" || tool === "ellipse";
 
@@ -42,7 +62,7 @@ export function Toolbar({ doc, tool, setTool, color, setColor, filled, setFilled
             onClick={() => setTool(t.id)}
             title={`${t.label} (${t.key})`}
           >
-            {t.icon}
+            <t.icon />
           </button>
         ))}
         <button
@@ -51,25 +71,26 @@ export function Toolbar({ doc, tool, setTool, color, setColor, filled, setFilled
           onClick={() => setFilled(!filled)}
           title="Filled shapes"
         >
-          {filled ? "■" : "□"}
+          <Square fill={filled ? "currentColor" : "none"} />
         </button>
       </div>
-      <div className="divider" />
       <div className="tool-grid">
         <button disabled={!history.canUndo} onClick={() => history.undo()} title="Undo (Ctrl+Z, two-finger tap)">
-          ↶
+          <Undo2 />
         </button>
         <button disabled={!history.canRedo} onClick={() => history.redo()} title="Redo (Ctrl+Shift+Z, three-finger tap)">
-          ↷
+          <Redo2 />
         </button>
         <button className={showGrid ? "selected" : ""} onClick={() => setShowGrid(!showGrid)} title="Grid">
-          #
+          <Grid3x3 />
         </button>
-        <button onClick={onFit} title="Fit to screen">
-          ⤢
+        <button
+          onClick={() => setLightBackdrop(!lightBackdrop)}
+          title={lightBackdrop ? "Dark transparency background" : "Light transparency background"}
+        >
+          <Contrast />
         </button>
       </div>
-      <div className="divider" />
       <label className="custom-color" title="Pick any color">
         <input type="color" value={color.slice(0, 7)} onChange={(e) => setColor(normalizeColor(e.target.value))} />
         <span style={{ background: color }} />
@@ -80,6 +101,7 @@ export function Toolbar({ doc, tool, setTool, color, setColor, filled, setFilled
             key={`${c}-${i}`}
             className={`swatch ${c === color ? "selected" : ""}`}
             style={{ background: c }}
+            title={c.slice(0, 7)}
             onClick={() => setColor(c)}
           />
         ))}
@@ -93,7 +115,7 @@ export function Toolbar({ doc, tool, setTool, color, setColor, filled, setFilled
             })
           }
         >
-          {inPalette ? "−" : "+"}
+          {inPalette ? <Minus /> : <Plus />}
         </button>
       </div>
     </aside>

@@ -44,7 +44,7 @@ export class Exporter {
 
   async export(doc: PixelDoc, opts: ExportOptions): Promise<ExportedFile[]> {
     const scale = Math.min(32, Math.max(1, Math.floor(opts.scale ?? 1)));
-    const base = slugify(doc.name);
+    const base = slugify(doc.project === doc.name ? doc.name : `${doc.project} ${doc.name}`);
     const suffix = scale > 1 ? `-${scale}x` : "";
 
     switch (opts.format) {

@@ -25,6 +25,7 @@ const MIME: Record<string, string> = {
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
 };
 
 class HttpError extends Error {
@@ -97,12 +98,13 @@ export function createHttpServer(
         return sendJson(res, 200, { docs: store.list() });
 
       case "POST /docs": {
-        const b = await body<{ name?: string; width?: number; height?: number; template?: string }>();
+        const b = await body<{ name?: string; project?: string; width?: number; height?: number; template?: string }>();
         const template = b.template ? await templates.get(b.template) : null;
         try {
           const doc = await store.create(
             {
               name: String(b.name ?? template?.name ?? "Untitled"),
+              project: b.project === undefined ? undefined : String(b.project),
               width: Number(template?.width ?? b.width ?? 32),
               height: Number(template?.height ?? b.height ?? 32),
             },
@@ -134,9 +136,10 @@ export function createHttpServer(
       }
 
       case "GET /docs/:/frames/:": {
-        // GET /api/docs/<id>/frames/<frameId>.png?scale=8&layers=a,b
-        const frameId = sub!.replace(/\.png$/, "");
+        // GET /api/docs/<id>/frames/<frameId|first>.png?scale=8&layers=a,b
         const doc = await store.get(id!);
+        const name = sub!.replace(/\.png$/, "");
+        const frameId = name === "first" ? doc.frames[0]!.id : name;
         if (!doc.frames.some((f) => f.id === frameId)) throw new NotFoundError(`No frame ${frameId}`);
         const layers = url.searchParams.get("layers")?.split(",").filter(Boolean);
         const scale = Math.min(32, Math.max(1, Number(url.searchParams.get("scale") ?? 1) || 1));

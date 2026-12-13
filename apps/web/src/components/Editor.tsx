@@ -1,4 +1,5 @@
 import type { Color, Template } from "@pickel/shared";
+import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { History } from "../history.ts";
 import { useSync } from "../useSync.ts";
@@ -9,6 +10,8 @@ import { ExportDialog } from "./ExportDialog.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { TOOL_KEYS, Toolbar } from "./Toolbar.tsx";
 
+const BACKDROP_KEY = "pickel-backdrop";
+
 export function Editor() {
   const sync = useSync();
   const doc = sync.doc;
@@ -16,7 +19,7 @@ export function Editor() {
   const [color, setColor] = useState<Color>("#000000ff");
   const [filled, setFilled] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
-  const [fitKey, setFitKey] = useState(0);
+  const [lightBackdrop, setLightBackdrop] = useState(() => localStorage.getItem(BACKDROP_KEY) === "light");
   const [layerPick, setLayerId] = useState<string | null>(null);
   const [framePick, setFrameId] = useState<string | null>(null);
   const [panel, setPanel] = useState<"layers" | "templates">("layers");
@@ -71,10 +74,7 @@ export function Editor() {
   const shownFrameId = playing && doc.frames.length > 1 ? doc.frames[playIndex % doc.frames.length]!.id : frameId;
 
   return (
-    <div className="editor">
-      <button className="export-button primary" onClick={() => setExporting(true)}>
-        Export
-      </button>
+    <div className="editor" data-backdrop={lightBackdrop ? "light" : "dark"}>
       {exporting && <ExportDialog doc={doc} frameId={frameId} onClose={() => setExporting(false)} />}
       <Toolbar
         doc={doc}
@@ -89,8 +89,12 @@ export function Editor() {
         setFilled={setFilled}
         showGrid={showGrid}
         setShowGrid={setShowGrid}
+        lightBackdrop={lightBackdrop}
+        setLightBackdrop={(light) => {
+          setLightBackdrop(light);
+          localStorage.setItem(BACKDROP_KEY, light ? "light" : "dark");
+        }}
         history={history}
-        onFit={() => setFitKey((k) => k + 1)}
       />
       <Stage
         doc={doc}
@@ -102,13 +106,16 @@ export function Editor() {
         filled={filled}
         showGrid={showGrid}
         history={history}
-        fitKey={fitKey}
+        lightBackdrop={lightBackdrop}
         stamp={stamp}
         onionSkin={onionSkin}
         readOnly={playing}
         onPickColor={setColor}
       />
       <aside className="side-panel">
+        <button className="primary" onClick={() => setExporting(true)}>
+          <Download /> Export
+        </button>
         <div className="tabs">
           <button className={panel === "layers" ? "selected" : ""} onClick={() => setPanel("layers")}>
             Layers
@@ -118,7 +125,7 @@ export function Editor() {
           </button>
         </div>
         {panel === "layers" ? (
-          <LayersPanel doc={doc} layerId={layerId} setLayerId={setLayerId} history={history} />
+          <LayersPanel doc={doc} revision={sync.revision} frameId={shownFrameId} layerId={layerId} setLayerId={setLayerId} history={history} />
         ) : (
           <TemplatesPanel
             doc={doc}

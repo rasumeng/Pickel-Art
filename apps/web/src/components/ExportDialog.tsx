@@ -1,4 +1,5 @@
 import type { PixelDoc } from "@pickel/shared";
+import { Download } from "lucide-react";
 import { useState } from "react";
 
 type Format = "png" | "gif" | "sheet";
@@ -49,7 +50,7 @@ export function ExportDialog({ doc, frameId, onClose }: { doc: PixelDoc; frameId
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Export “{doc.name}”</h2>
         <div className="choice-row">
           {FORMATS.map((f) => (
@@ -82,12 +83,12 @@ export function ExportDialog({ doc, frameId, onClose }: { doc: PixelDoc; frameId
           </label>
         )}
         <p className="muted small">
-          Output: {outW}×{outH}px{format !== "png" ? `, ${doc.frames.length} frame(s)` : ""}. Saved to the exports folder on your PC.
+          Output: {outW}×{outH}px{format !== "png" ? `, ${doc.frames.length} frame${doc.frames.length === 1 ? "" : "s"}` : ""}. Saved to the exports folder on your PC.
         </p>
         <div className="modal-actions">
           <button onClick={onClose}>Close</button>
           <button className="primary" disabled={busy} onClick={run}>
-            {busy ? "Exporting…" : "Export"}
+            <Download /> {busy ? "Exporting…" : "Export"}
           </button>
         </div>
         {error && <p className="error">{error}</p>}
@@ -95,12 +96,16 @@ export function ExportDialog({ doc, frameId, onClose }: { doc: PixelDoc; frameId
           <div className="export-results">
             {files.map((f) => (
               <div key={f.name} className="export-file">
-                {!f.name.endsWith(".json") && <img src={`${f.url}?inline&t=${Date.now()}`} alt="" />}
+                {!f.name.endsWith(".json") && (
+                  <span className="sheet">
+                    <img src={`${f.url}?inline&t=${Date.now()}`} alt="" />
+                  </span>
+                )}
                 <div>
                   <strong>{f.name}</strong>
                   <div className="small muted">Saved on your PC: {f.path}</div>
                   <a href={f.url} download={f.name}>
-                    Download to iPad
+                    <Download /> Download to iPad
                   </a>
                 </div>
               </div>
