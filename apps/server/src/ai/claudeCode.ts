@@ -26,6 +26,11 @@ export function findClaude(env: NodeJS.ProcessEnv = process.env, platform = proc
 /** Quote an argument for cmd.exe, which is needed to start an npm-installed claude.cmd. */
 const cmdQuote = (arg: string) => `"${arg.replace(/"/g, '""')}"`;
 
+/** How long Claude Code gets to print anything before we call it stuck. */
+const START_TIMEOUT_MS = 90_000;
+/** Hard limit for one request. */
+const RUN_TIMEOUT_MS = 15 * 60_000;
+
 interface StreamLine {
   type?: string;
   subtype?: string;
@@ -33,6 +38,7 @@ interface StreamLine {
   result?: string;
   message?: { content?: { type: string; text?: string; name?: string }[] };
   mcp_servers?: { name: string; status: string }[];
+  model?: string;
 }
 
 /**
@@ -64,15 +70,28 @@ export function claudeCodeRunner(bin: string, opts: { model?: string } = {}): Ai
         ...(opts.model ? ["--model", opts.model] : []),
       ];
       const viaCmd = /\.(cmd|bat)$/i.test(bin);
+      console.log(`[ask-ai] ${bin} ${args.join(" ")}`);
       const child = viaCmd
         ? spawn(cmdQuote(bin), args.map(cmdQuote), { cwd, shell: true, windowsHide: true })
         : spawn(bin, args, { cwd, windowsHide: true });
-      const onAbort = () => {
+      let timedOut: string | null = null;
+      const kill = () => {
         // On Windows, kill the whole tree: cmd.exe -> claude -> MCP server.
         if (process.platform === "win32" && child.pid) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
         else child.kill();
       };
+      const onAbort = kill;
       signal.addEventListener("abort", onAbort);
+      let started = false;
+      const startTimer = setTimeout(() => {
+        if (started) return;
+        timedOut = `Claude Code didn't respond within ${START_TIMEOUT_MS / 1000} seconds.`;
+        kill();
+      }, START_TIMEOUT_MS);
+      const runTimer = setTimeout(() => {
+        timedOut = `Claude Code was still going after ${RUN_TIMEOUT_MS / 60_000} minutes, so it was stopped.`;
+        kill();
+      }, RUN_TIMEOUT_MS);
 
       // The prompt goes in on stdin, so it never has to survive shell quoting.
       child.stdin.on("error", () => {});
@@ -82,8 +101,12 @@ export function claudeCodeRunner(bin: string, opts: { model?: string } = {}): Ai
       let failure: string | null = null;
       let stderr = "";
       let buffer = "";
-      child.stderr.on("data", (d: Buffer) => (stderr = (stderr + d.toString()).slice(-4000)));
+      child.stderr.on("data", (d: Buffer) => {
+        stderr = (stderr + d.toString()).slice(-4000);
+        process.stderr.write(`[ask-ai] ${d.toString()}`);
+      });
       child.stdout.on("data", (d: Buffer) => {
+        started = true;
         buffer += d.toString();
         let nl: number;
         while ((nl = buffer.indexOf("\n")) >= 0) {
@@ -99,6 +122,7 @@ export function claudeCodeRunner(bin: string, opts: { model?: string } = {}): Ai
           if (msg.type === "system" && msg.subtype === "init") {
             const mcp = msg.mcp_servers?.find((s) => s.name === "pickel-art");
             if (mcp && mcp.status !== "connected") emit({ kind: "error", text: `Drawing tools didn't start (${mcp.status}).` });
+            else emit({ kind: "info", text: `Claude Code is running${msg.model ? ` (${msg.model})` : ""}. Thinking…` });
           } else if (msg.type === "assistant") {
             for (const block of msg.message?.content ?? []) {
               if (block.type === "text" && block.text?.trim()) emit({ kind: "text", text: block.text.trim() });
@@ -116,9 +140,14 @@ export function claudeCodeRunner(bin: string, opts: { model?: string } = {}): Ai
         child.on("close", resolve);
       });
       signal.removeEventListener("abort", onAbort);
+      clearTimeout(startTimer);
+      clearTimeout(runTimer);
       if (signal.aborted) throw new Error("Cancelled");
+      const tail = stderr.trim().split("\n").slice(-3).join(" ");
+      if (timedOut) throw new Error(tail ? `${timedOut} It said: ${tail}` : timedOut);
       if (failure) throw new Error(failure);
-      if (code !== 0) throw new Error(stderr.trim().split("\n").slice(-3).join(" ") || `Claude Code exited with code ${code}`);
+      if (code !== 0) throw new Error(tail || `Claude Code exited with code ${code}`);
+      if (!reply && !started) throw new Error(tail || "Claude Code exited without saying anything.");
       return reply;
     } finally {
       await fs.rm(cwd, { recursive: true, force: true }).catch(() => {});

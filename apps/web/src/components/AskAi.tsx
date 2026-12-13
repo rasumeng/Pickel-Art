@@ -30,6 +30,15 @@ export function AskAi({ doc, frameId, layerId }: Props) {
   const job = sync.aiJob;
   const running = job?.state === "running";
 
+  // Tick once a second while Claude works, for the elapsed time next to Stop.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  const elapsed = job ? Math.max(0, Math.floor((now - Date.parse(job.startedAt)) / 1000)) : 0;
+
   useEffect(() => {
     if (!open) return;
     sync.aiStatus().then(setStatus, (err: Error) => setError(err.message));
@@ -119,9 +128,14 @@ export function AskAi({ doc, frameId, layerId }: Props) {
                 {job.state === "cancelled" && <li className="info">Stopped.</li>}
               </ol>
               {running && (
-                <button className="ai-stop" onClick={() => void sync.cancelAi(job.id)}>
-                  <Square /> Stop
-                </button>
+                <div className="ai-running">
+                  <button className="ai-stop" onClick={() => void sync.cancelAi(job.id)}>
+                    <Square /> Stop
+                  </button>
+                  <span className="muted">
+                    Working… {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+                  </span>
+                </div>
               )}
             </div>
           )}

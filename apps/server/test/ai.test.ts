@@ -185,12 +185,20 @@ process.stdin.on("end", () => {
       emit: (e) => log.push(`${e.kind}:${e.text}`),
     });
     expect(reply).toBe("Drew a mushroom.");
-    expect(log).toEqual(["text:Let me look.", "tool:Looking at the canvas", "tool:Drawing"]);
+    expect(log).toEqual(["info:Claude Code is running. Thinking…", "text:Let me look.", "tool:Looking at the canvas", "tool:Drawing"]);
     const rec = JSON.parse(await readFile(record, "utf8"));
     expect(rec.stdin).toBe("draw a mushroom");
     expect(rec.args).toEqual(expect.arrayContaining(["-p", "--strict-mcp-config", "--allowedTools", "mcp__pickel-art", "--permission-mode", "dontAsk"]));
     expect(rec.mcp.mcpServers["pickel-art"].env.PICKEL_URL).toBe("http://127.0.0.1:9");
     expect(rec.mcp.mcpServers["pickel-art"].args[0]).toMatch(/apps[\\/]mcp[\\/]bin\.mjs$/);
+  });
+
+  it("reports a run that prints nothing and exits", async () => {
+    const fake = path.join(dir, "claude");
+    await writeFile(fake, `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on("end",()=>process.exit(0));\n`);
+    await chmod(fake, 0o755);
+    const run = claudeCodeRunner(fake)({ prompt: "x", studioUrl: "http://x", signal: new AbortController().signal, emit: () => {} });
+    await expect(run).rejects.toThrow(/without saying anything/);
   });
 
   it("surfaces a failed run", async () => {

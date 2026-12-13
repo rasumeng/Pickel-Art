@@ -62,6 +62,7 @@
 .ai-log .reply { padding: 8px 10px; border-left: 4px solid var(--pickle); background: var(--panel); border-radius: 0 6px 6px 0; }
 .ai-log .error, .ai-error { color: var(--danger); font-weight: 600; }
 .ai-error { margin: 0; font-size: 14px; }
+.ai-running { display: flex; align-items: center; gap: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .ai-stop { align-self: flex-start; min-height: 36px; font-size: 14px; }
 .ai-stop .lucide { width: 14px; height: 14px; fill: currentColor; }
 
