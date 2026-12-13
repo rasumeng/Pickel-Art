@@ -5,6 +5,7 @@ import {
   applyOp,
   createDoc,
   deserializeDoc,
+  safeFileName,
   serializeDoc,
   summarize,
   type CreateDocOptions,
@@ -13,17 +14,6 @@ import {
   type PixelDoc,
   type SerializedDoc,
 } from "@pickel/shared";
-
-/** Turn a project or canvas name into a name Windows, macOS and Linux all accept. */
-export function safeFileName(name: string): string {
-  const clean = name
-    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
-    .slice(0, 80)
-    .replace(/[. ]+$/, "")
-    .trim();
-  if (!clean) return "Untitled";
-  return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(clean) ? `${clean}_` : clean;
-}
 
 /** Windows paths ignore case, so two names that differ only in case are the same file. */
 const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

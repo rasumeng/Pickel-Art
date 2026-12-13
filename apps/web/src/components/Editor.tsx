@@ -125,7 +125,7 @@ export function Editor() {
           </button>
         </div>
         {panel === "layers" ? (
-          <LayersPanel doc={doc} layerId={layerId} setLayerId={setLayerId} history={history} />
+          <LayersPanel doc={doc} revision={sync.revision} frameId={shownFrameId} layerId={layerId} setLayerId={setLayerId} history={history} />
         ) : (
           <TemplatesPanel
             doc={doc}

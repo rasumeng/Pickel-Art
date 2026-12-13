@@ -6,7 +6,8 @@ import { useSync } from "../useSync.ts";
 
 export const templateImg = (t: TemplateSummary) => `/api/templates/${t.slug}.png?scale=4&v=${encodeURIComponent(t.createdAt)}`;
 
-export function Marketplace() {
+/** `project` is where to offer to put what you pick, when you came here from a project. */
+export function Marketplace({ project }: { project?: string }) {
   const sync = useSync();
   const [tab, setTab] = useState<"browse" | "mine">("browse");
   const [picked, setPicked] = useState<TemplateSummary | null>(null);
@@ -15,8 +16,9 @@ export function Marketplace() {
   const groups = [...new Set(shown.map((t) => t.category))];
 
   return (
-    <div className="projects">
-      <div className="tabs market-tabs">
+    <div className="page market">
+      <div>
+      <div className="tabs">
         <button className={tab === "browse" ? "selected" : ""} onClick={() => setTab("browse")}>
           Browse
         </button>
@@ -25,37 +27,44 @@ export function Marketplace() {
         </button>
       </div>
       {tab === "mine" && shown.length === 0 && (
-        <p className="muted">Nothing saved yet. Open a canvas, then use Save as template in its Templates tab.</p>
+        <p>Nothing saved yet. Open a canvas, then use Save as template in its Templates tab.</p>
       )}
       {groups.map((group) => (
         <section key={group ?? "mine"}>
-          {group && <h2 className="section-title">{group}</h2>}
-          <div className="grid market-grid">
+          {group && <h2>{group}</h2>}
+          <div className="cards">
             {shown
               .filter((t) => t.category === group)
               .map((t) => (
-                <button key={t.slug} className="project" onClick={() => setPicked(t)}>
-                  <img src={templateImg(t)} loading="lazy" alt="" />
-                  <strong>{t.name}</strong>
-                  <span className="muted small">
-                    {t.width}×{t.height}
-                    {t.frameCount > 1 && ` · ${t.frameCount} frames`}
-                  </span>
-                </button>
+                <div key={t.slug} className="card">
+                  <button className="plain" onClick={() => setPicked(t)}>
+                    <span className="sheet">
+                      <img src={templateImg(t)} loading="lazy" alt="" />
+                    </span>
+                    <span className="caption">
+                      <strong>{t.name}</strong>
+                      <span>
+                        {t.width}×{t.height}
+                        {t.frameCount > 1 && `, ${t.frameCount} frames`}
+                      </span>
+                    </span>
+                  </button>
+                </div>
               ))}
           </div>
         </section>
       ))}
-      {picked && <UseDialog template={picked} onClose={() => setPicked(null)} />}
+      {picked && <UseDialog template={picked} into={project} onClose={() => setPicked(null)} />}
+      </div>
     </div>
   );
 }
 
-function UseDialog({ template, onClose }: { template: TemplateSummary; onClose: () => void }) {
+function UseDialog({ template, into = "", onClose }: { template: TemplateSummary; into?: string; onClose: () => void }) {
   const sync = useSync();
   const projects = groupProjects(sync.docs);
   // "" means a new project; real project names are never empty.
-  const [project, setProject] = useState("");
+  const [project, setProject] = useState(into);
   const [busy, setBusy] = useState(false);
 
   async function create() {
@@ -76,8 +85,10 @@ function UseDialog({ template, onClose }: { template: TemplateSummary; onClose: 
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal use-dialog" onClick={(e) => e.stopPropagation()}>
-        <img src={templateImg(template)} alt="" />
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <span className="sheet">
+          <img src={templateImg(template)} alt="" />
+        </span>
         <h2>{template.name}</h2>
         {template.description && <p className="muted">{template.description}</p>}
         <label className="field">

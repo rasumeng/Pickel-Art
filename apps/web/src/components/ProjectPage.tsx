@@ -1,16 +1,20 @@
-import type { DocSummary } from "@pickel/shared";
-import { Ellipsis } from "lucide-react";
-import { useState } from "react";
+import { safeFileName, type DocSummary } from "@pickel/shared";
+import { Ellipsis, PenLine, Plus, Store } from "lucide-react";
+import { useRef, useState } from "react";
 import { groupProjects, projectHref, uniqueName } from "../projects.ts";
 import { useSync } from "../useSync.ts";
-import { CanvasCard } from "./CanvasCard.tsx";
+import { CanvasSheet } from "./CanvasSheet.tsx";
+import { useFolderStyle } from "./Folder.tsx";
 import { NewCanvas } from "./NewCanvas.tsx";
 
 export function ProjectPage({ name }: { name: string }) {
   const sync = useSync();
+  const nameInput = useRef<HTMLInputElement>(null);
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<DocSummary | null>(null);
   const projects = groupProjects(sync.docs);
   const docs = projects.find((p) => p.name === name)?.docs ?? [];
+  const style = useFolderStyle(docs);
 
   async function rename(typed: string) {
     if (typed === name || !docs.length) return;
@@ -24,45 +28,78 @@ export function ProjectPage({ name }: { name: string }) {
   }
 
   return (
-    <div className="projects">
-      <input
-        className="project-name"
-        aria-label="Project name"
-        defaultValue={name}
-        onBlur={(e) => {
-          const typed = e.target.value.trim();
-          if (typed) void rename(typed);
-          else e.target.value = name;
-        }}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
-      <section>
-        <h2 className="section-title">New canvas</h2>
-        <NewCanvas
-          placeholder="Canvas name"
-          target={(typed) => ({
-            project: name,
-            name: uniqueName(typed || `Canvas ${docs.length + 1}`, docs.map((d) => d.name)),
-          })}
-        />
-      </section>
-      <section>
-        <h2 className="section-title">Canvases</h2>
-        <div className="grid">
-          {docs.length === 0 && <p className="muted">{sync.state === "online" ? "No canvases yet" : "Waiting for your PC…"}</p>}
-          {docs.map((d) => (
-            <div key={d.id} className="canvas-item">
-              <CanvasCard doc={d}>
-                {d.width}×{d.height} · {d.frameCount} frame{d.frameCount === 1 ? "" : "s"}
-              </CanvasCard>
-              <button className="icon" title={`Rename or move ${d.name}`} onClick={() => setEditing(d)}>
-                <Ellipsis />
-              </button>
-            </div>
-          ))}
+    <div className="page">
+      <div className="hued" style={style}>
+        <div className="open-tab stepped">
+          <input
+            ref={nameInput}
+            className="project-name"
+            aria-label="Project name"
+            defaultValue={name}
+            onBlur={(e) => {
+              const typed = e.target.value.trim();
+              if (typed) void rename(typed);
+              else e.target.value = name;
+            }}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          />
         </div>
-      </section>
-      {editing && <CanvasDialog doc={editing} projects={projects.map((p) => p.name)} onClose={() => setEditing(null)} />}
+        <div className="open-back stepped">
+          <div className="open-inside">
+            <div className="cards">
+              {docs.length === 0 && <p>{sync.state === "online" ? "This folder is empty." : "Waiting for your PC…"}</p>}
+              {docs.map((d) => (
+                <div key={d.id} className="card">
+                  <a href={`#/doc/${d.id}`}>
+                    <CanvasSheet doc={d} />
+                    <span className="caption">
+                      <strong>{d.name}</strong>
+                      <span>
+                        {d.width}×{d.height}
+                        {d.frameCount > 1 && `, ${d.frameCount} frames`}
+                      </span>
+                    </span>
+                  </a>
+                  <button className="more" title={`Rename or move ${d.name}`} onClick={() => setEditing(d)}>
+                    <Ellipsis />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="open-front">
+          <div className="stepped">
+            <button className="primary" onClick={() => setCreating(true)}>
+              <Plus /> New canvas
+            </button>
+            <a className="button" href={`#/market/${encodeURIComponent(name)}`}>
+              <Store /> Add from marketplace
+            </a>
+            <button
+              onClick={() => {
+                nameInput.current?.focus();
+                nameInput.current?.select();
+              }}
+            >
+              <PenLine /> Rename
+            </button>
+            <span>On your PC: projects\{safeFileName(name)}</span>
+          </div>
+        </div>
+        {creating && (
+          <NewCanvas
+            title={`New canvas in ${name}`}
+            label="Canvas name"
+            target={(typed) => ({
+              project: name,
+              name: uniqueName(typed || `Canvas ${docs.length + 1}`, docs.map((d) => d.name)),
+            })}
+            onClose={() => setCreating(false)}
+          />
+        )}
+        {editing && <CanvasDialog doc={editing} projects={projects.map((p) => p.name)} onClose={() => setEditing(null)} />}
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { FolderOpen } from "lucide-react";
 import { useEffect } from "react";
 import { Editor } from "./components/Editor.tsx";
 import { Home } from "./components/Home.tsx";
@@ -12,6 +13,7 @@ export function App() {
   const hash = useHash();
   const docId = /^#\/doc\/([a-z0-9_]+)$/.exec(hash)?.[1] ?? null;
   const project = /^#\/project\/(.+)$/.exec(hash)?.[1];
+  const market = /^#\/market(?:\/(.+))?$/.exec(hash);
   useEffect(() => getClient().open(docId), [docId]);
 
   return (
@@ -21,17 +23,24 @@ export function App() {
           <a className="brand" href="#">
             <img src="/icon-192.png" alt="" /> Pickel Art
           </a>
-          <a className={hash === "#/market" ? "current" : ""} href="#/market">
+          <a className={docId || market ? "" : "current"} href="#">
+            Projects
+          </a>
+          <a className={market ? "current" : ""} href="#/market">
             Marketplace
           </a>
         </nav>
-        <span className="title">
+        <div className="title">
           {docId && sync.doc && (
             <>
-              <a href={projectHref(sync.doc.project)}>{sync.doc.project}</a> / {sync.doc.name}
+              <a href={projectHref(sync.doc.project)}>
+                <FolderOpen /> {sync.doc.project}
+              </a>
+              <span>/</span>
+              <h1>{sync.doc.name}</h1>
             </>
           )}
-        </span>
+        </div>
         <StatusPill state={sync.state} />
       </header>
       {sync.lastError && (
@@ -44,8 +53,8 @@ export function App() {
           <Editor />
         ) : project ? (
           <ProjectPage key={project} name={decodeURIComponent(project)} />
-        ) : hash === "#/market" ? (
-          <Marketplace />
+        ) : market ? (
+          <Marketplace project={market[1] && decodeURIComponent(market[1])} />
         ) : (
           <Home />
         )}

@@ -480,7 +480,7 @@ export function Stage(props: Props) {
       <canvas
         ref={canvasRef}
         className="pixels"
-        style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}
+        style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`, "--zoom": view.zoom } as React.CSSProperties}
       />
       <button
         className="zoom"

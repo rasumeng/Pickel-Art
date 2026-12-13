@@ -59,6 +59,17 @@ export interface SerializedDoc extends Omit<PixelDoc, "cels"> {
   cels: Record<string, string>;
 }
 
+/** Turn a project or canvas name into a name Windows, macOS and Linux all accept. */
+export function safeFileName(name: string): string {
+  const clean = name
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
+    .slice(0, 80)
+    .replace(/[. ]+$/, "")
+    .trim();
+  if (!clean) return "Untitled";
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(clean) ? `${clean}_` : clean;
+}
+
 export function celKey(frameId: string, layerId: string): string {
   return `${frameId}:${layerId}`;
 }

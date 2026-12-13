@@ -74,7 +74,6 @@ export function Toolbar(props: Props) {
           <Square fill={filled ? "currentColor" : "none"} />
         </button>
       </div>
-      <div className="divider" />
       <div className="tool-grid">
         <button disabled={!history.canUndo} onClick={() => history.undo()} title="Undo (Ctrl+Z, two-finger tap)">
           <Undo2 />
@@ -92,7 +91,6 @@ export function Toolbar(props: Props) {
           <Contrast />
         </button>
       </div>
-      <div className="divider" />
       <label className="custom-color" title="Pick any color">
         <input type="color" value={color.slice(0, 7)} onChange={(e) => setColor(normalizeColor(e.target.value))} />
         <span style={{ background: color }} />

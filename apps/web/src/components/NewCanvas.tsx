@@ -5,12 +5,14 @@ import { useSync } from "../useSync.ts";
 const SIZES = [16, 32, 64, 128];
 
 interface Props {
-  placeholder: string;
+  title: string;
+  label: string;
   /** Which project and canvas name the typed name (maybe empty) means. */
   target: (typed: string) => { project: string; name: string };
+  onClose: () => void;
 }
 
-export function NewCanvas({ placeholder, target }: Props) {
+export function NewCanvas({ title, label, target, onClose }: Props) {
   const sync = useSync();
   const [typed, setTyped] = useState("");
   const [size, setSize] = useState(32);
@@ -28,18 +30,39 @@ export function NewCanvas({ placeholder, target }: Props) {
   }
 
   return (
-    <div className="new-project">
-      <input placeholder={placeholder} value={typed} onChange={(e) => setTyped(e.target.value)} />
-      <div className="sizes">
-        {SIZES.map((s) => (
-          <button key={s} className={s === size ? "selected" : ""} onClick={() => setSize(s)}>
-            {s}×{s}
+    <div className="modal-backdrop" onClick={onClose}>
+      <form
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void create();
+        }}
+      >
+        <h2>{title}</h2>
+        <label className="field">
+          <span>{label}</span>
+          <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        <div className="field">
+          <span>Canvas size in pixels</span>
+          <div className="sizes">
+            {SIZES.map((s) => (
+              <button key={s} type="button" className={s === size ? "selected" : ""} onClick={() => setSize(s)}>
+                {s}×{s}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="modal-actions">
+          <button type="button" onClick={onClose}>
+            Cancel
           </button>
-        ))}
-      </div>
-      <button className="primary" disabled={busy || sync.state !== "online"} onClick={create}>
-        <Plus /> Create
-      </button>
+          <button className="primary" disabled={busy || sync.state !== "online"}>
+            <Plus /> Create
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

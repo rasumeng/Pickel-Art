@@ -21,7 +21,11 @@ function FrameThumb({ doc, frameId, revision }: { doc: PixelDoc; frameId: string
   useEffect(() => {
     if (ref.current) compositeFrame(doc, frameId, ref.current);
   }, [doc, frameId, revision]);
-  return <canvas ref={ref} className="thumb" />;
+  return (
+    <span className="sheet">
+      <canvas ref={ref} className="thumb" />
+    </span>
+  );
 }
 
 export function Timeline(props: Props) {
@@ -88,6 +92,7 @@ export function Timeline(props: Props) {
         {doc.frames.map((f, i) => (
           <button
             key={f.id}
+            aria-label={`Frame ${i + 1}`}
             className={`frame ${f.id === frameId ? "selected" : ""}`}
             onClick={() => setFrameId(f.id)}
           >

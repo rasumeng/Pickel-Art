@@ -96,7 +96,11 @@ export function ExportDialog({ doc, frameId, onClose }: { doc: PixelDoc; frameId
           <div className="export-results">
             {files.map((f) => (
               <div key={f.name} className="export-file">
-                {!f.name.endsWith(".json") && <img src={`${f.url}?inline&t=${Date.now()}`} alt="" />}
+                {!f.name.endsWith(".json") && (
+                  <span className="sheet">
+                    <img src={`${f.url}?inline&t=${Date.now()}`} alt="" />
+                  </span>
+                )}
                 <div>
                   <strong>{f.name}</strong>
                   <div className="small muted">Saved on your PC: {f.path}</div>
