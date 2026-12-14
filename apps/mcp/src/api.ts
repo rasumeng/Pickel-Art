@@ -24,7 +24,7 @@ export class StudioApi {
       });
     } catch {
       throw new StudioError(
-        `Can't reach the Pickel Art studio server at ${this.baseUrl}. Start it with \`npm start\` in the pickel-art folder.`,
+        `Can't reach the Pickel Art studio server at ${this.baseUrl}. Start it with start.cmd or \`npm start\` in the Pickel-Art folder.`,
       );
     }
     const json = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -51,14 +51,14 @@ export class StudioApi {
   async framePng(id: string, frameId: string, scale: number, layers?: string[]): Promise<Buffer> {
     const q = new URLSearchParams({ scale: String(scale) });
     if (layers?.length) q.set("layers", layers.join(","));
-    return this.png(`/docs/${id}/frames/${frameId}.png?${q}`);
+    return this.download(`/docs/${id}/frames/${frameId}.png?${q}`);
   }
 
   async templatePng(slug: string, frame: number, scale: number): Promise<Buffer> {
-    return this.png(`/templates/${slug}.png?frame=${frame}&scale=${scale}`);
+    return this.download(`/templates/${slug}.png?frame=${frame}&scale=${scale}`);
   }
 
-  private async png(path: string): Promise<Buffer> {
+  private async download(path: string): Promise<Buffer> {
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/api${path}`);
@@ -76,6 +76,10 @@ export class StudioApi {
     return (
       await this.request<{ files: { name: string; path: string; url: string; bytes: number }[] }>("POST", `/docs/${id}/export`, opts)
     ).files;
+  }
+
+  async exportedFile(name: string): Promise<Buffer> {
+    return this.download(`/exports/${name}`);
   }
 
   async listTemplates(): Promise<TemplateSummary[]> {

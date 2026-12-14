@@ -20,6 +20,7 @@ import {
 } from "@pickel/shared";
 import { z } from "zod";
 import { StudioApi, StudioError } from "./api.ts";
+import { saveToProject } from "./saveTo.ts";
 
 const INSTRUCTIONS = `Pickel Art is a pixel art studio. The user draws on an iPad; everything you draw shows up on their screen live and is saved to their PC.
 
@@ -29,7 +30,8 @@ Conventions:
 - A project is a folder of canvases; you draw on canvases. "canvas" accepts a canvas id, its name, or "Project/Canvas". "frame" accepts a 1-based frame number (as shown in the app's timeline) or a frame id; default is frame 1. "layer" accepts a layer name or id; default is the top layer.
 - Look before you draw: call view_canvas to see the current art. Prefer drawing on your own layer (add_layer) unless the user asks you to edit theirs, so they can hide or delete your work.
 - draw_sprite is the easiest way to draw detailed art: give rows of characters plus a legend mapping characters to colors.
-- Templates are reusable pieces of art: the user's own, saved on their PC, plus ready-made marketplace art. Save one when the user asks you to remember something they or you drew.`;
+- Templates are reusable pieces of art: the user's own, saved on their PC, plus ready-made marketplace art. Save one when the user asks you to remember something they or you drew.
+- To use art in the app you are working on, call export_art with save_to set to that app's asset folder. Follow the project's own convention for where assets live (its CLAUDE.md or existing images), and ask if there is none.`;
 
 type Result = CallToolResult;
 
@@ -47,7 +49,8 @@ const frameArg = z
   .describe("1-based frame number or frame id. Default: 1");
 const layerArg = z.string().optional().describe("Layer name or id. Default: the top layer");
 
-export function createServer(api = new StudioApi()): McpServer {
+/** `projectDir` is the app Claude Code is working in; export_art's save_to can only write inside it. */
+export function createServer(api = new StudioApi(), projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd()): McpServer {
   const server = new McpServer({ name: "pickel-art", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 
   // ---- helpers -------------------------------------------------------------
@@ -448,16 +451,25 @@ export function createServer(api = new StudioApi()): McpServer {
     {
       title: "Export art",
       description:
-        "Export a canvas to files on the user's PC (Documents\\PickelArt\\exports): a PNG of one frame, an animated GIF, or a sprite sheet PNG + JSON frame data. Re-exporting overwrites the same files.",
+        "Export a canvas to files on the user's PC (Documents\\PickelArt\\exports): a PNG of one frame, an animated GIF, or a sprite sheet PNG + JSON frame data. Re-exporting overwrites the same files there. Set save_to to also put them in the project you are working in.",
       inputSchema: {
         canvas: canvasArg,
         format: z.enum(["png", "gif", "sheet"]),
         scale: z.number().int().min(1).max(32).optional().describe("Pixel scale. Default 1 (sheet), 8 (png/gif)"),
         frame: frameArg.describe("For png: which frame. Default 1"),
         columns: z.number().int().min(1).optional().describe("For sheet: frames per row"),
+        save_to: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Folder inside the current project to save into, such as "public/sprites". Created if missing. Use scale 1 for app assets unless told otherwise'),
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe("Replace files in save_to that have different contents. Only when the user wants the old version replaced"),
       },
     },
-    safe(async ({ canvas, format, scale, frame, columns }) => {
+    safe(async ({ canvas, format, scale, frame, columns, save_to, overwrite }) => {
       const doc = await resolveDoc(canvas);
       const files = await api.exportDoc(doc.id, {
         format,
@@ -465,6 +477,11 @@ export function createServer(api = new StudioApi()): McpServer {
         frameId: format === "png" ? resolveFrame(doc, frame).id : undefined,
         columns,
       });
+      if (save_to !== undefined) {
+        const data = await Promise.all(files.map(async (f) => ({ name: f.name, data: await api.exportedFile(f.name) })));
+        const saved = await saveToProject(projectDir, save_to, data, overwrite);
+        return text(`Saved to the project:\n${saved.map((f) => `- ${f}`).join("\n")}`);
+      }
       return text(`Exported:\n${files.map((f) => `- ${f.path} (${f.bytes} bytes)`).join("\n")}`);
     }),
   );

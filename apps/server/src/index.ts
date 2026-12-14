@@ -14,6 +14,12 @@ const templates = new TemplateStore(path.join(config.dataDir, "templates"));
 const exporter = new Exporter(path.join(config.dataDir, "exports"));
 const server = createHttpServer(config, store, hub, templates, exporter);
 
+server.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code !== "EADDRINUSE") throw err;
+  console.error(`Port ${config.port} is in use. Pickel Art is probably already running: http://${config.host}:${config.port}`);
+  process.exit(1);
+});
+
 server.listen(config.port, config.host, () => {
   console.log(`Pickel Art studio server on http://${config.host}:${config.port}`);
   console.log(`Saving projects to ${store.projectsDir}`);
