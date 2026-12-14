@@ -39,6 +39,8 @@ interface Props {
   /** Playback in progress: show only, no drawing. */
   readOnly: boolean;
   onPickColor: (color: Color) => void;
+  /** Extra buttons for the corner, next to the zoom. */
+  children?: React.ReactNode;
 }
 
 interface View {
@@ -99,7 +101,7 @@ function checker(a: string, b: string, cell: number): HTMLCanvasElement {
  * undoes, three-finger tap redoes.
  */
 export function Stage(props: Props) {
-  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor } = props;
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor, children } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
@@ -131,13 +133,14 @@ export function Stage(props: Props) {
   useEffect(() => setView({ zoom: 1, panX: 0, panY: 0 }), [doc.id]);
 
   // Size of one pixel on screen at zoom 1 ("fit").
-  const fit = Math.max(1, Math.floor(Math.min(box.w / doc.width, box.h / doc.height) * 0.92));
+  // Whole device pixels, so art stays crisp while using nearly all the room.
+  const dpr = window.devicePixelRatio || 1;
+  const fit = Math.max(1, Math.floor(Math.min(box.w / doc.width, box.h / doc.height) * 0.96 * dpr) / dpr);
 
   // ---- Rendering -----------------------------------------------------------
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
     const cssW = doc.width * fit;
     const cssH = doc.height * fit;
     canvas.style.width = `${cssW}px`;
@@ -482,15 +485,13 @@ export function Stage(props: Props) {
         className="pixels"
         style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`, "--zoom": view.zoom } as React.CSSProperties}
       />
-      <button
-        className="zoom"
-        title="Fit to screen"
-        // Keep the stage from capturing the pointer and drawing under the button.
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => setView({ zoom: 1, panX: 0, panY: 0 })}
-      >
-        <Maximize /> {Math.round(view.zoom * 100)}%
-      </button>
+      {/* Keep the stage from capturing the pointer and drawing under the buttons. */}
+      <div className="stage-buttons" onPointerDown={(e) => e.stopPropagation()}>
+        {children}
+        <button className="zoom" title="Fit to screen" onClick={() => setView({ zoom: 1, panX: 0, panY: 0 })}>
+          <Maximize /> {Math.round(view.zoom * 100)}%
+        </button>
+      </div>
     </div>
   );
 }
