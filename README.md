@@ -17,6 +17,7 @@ My drawing app had no pixel brush. Instead of downloading another app, I wanted 
 - **Draws like a native app.** Apple Pencil draws while fingers pan, zoom, and tap to undo. It installs to the home screen.
 - **Keeps projects as folders.** Each project is a real folder on the PC, and in the app it takes its color from the art inside.
 - **Animates.** Layers, frames, onion skin and playback, with export to PNG, GIF or a sprite sheet with JSON for game engines.
+- **Puts art into your other apps.** While working in another repo, Claude can save a sprite straight into that app's asset folder. It can't write outside that project, and it won't replace a different file unless told to.
 - **Shares the canvas with Claude.** 20 MCP tools let Claude look at a canvas, draw on its own layer, and save and reuse templates. Every change shows up on the iPad as it happens.
 - **Comes with a marketplace.** 22 ready-made sprites and tiles, next to your own saved templates.
 
@@ -33,6 +34,7 @@ flowchart LR
   claude["Claude Code"] <-- "MCP over stdio" --> mcp["MCP server"]
   mcp <-- "REST: ops" --> server
   server <--> disk[("Files on your PC")]
+  mcp -- "export_art: save_to" --> app["The app you're building"]
 ```
 
 Every edit, from a pencil stroke to moving a layer, is a small **op** defined once in `packages/shared`. The iPad, the server and Claude's tools all use the same ops, and that decision carries most of the design:
@@ -42,6 +44,7 @@ Every edit, from a pencil stroke to moving a layer, is a small **op** defined on
 - **Nothing half-saved.** Canvases are written to a temporary file and renamed into place. Saves of one canvas never overlap, and retries cover Windows briefly locking a file.
 - **PNG and GIF encoders written for this project.** The GIF encoder uses the art's exact colors whenever there are 255 or fewer, so exported pixels keep their color.
 - **Tools built for a model.** `view_canvas` returns an image and a character grid, so Claude can read exact pixels. A canvas name that matches more than one canvas is refused with a list, because guessing could draw over the wrong art.
+- **Only Claude's side writes to other repos.** The studio server, which the iPad can reach, only saves art, templates and exports in its own folder. The MCP server on the PC copies exports into the project Claude Code has open, after resolving links and checking every file first.
 
 | Package | What's in it |
 | --- | --- |
@@ -58,14 +61,14 @@ Needs Node 22 or newer.
 
 ```sh
 npm install
-npm run build
-npm start        # then open http://127.0.0.1:4321
+npm start        # builds the app, then open http://127.0.0.1:4321
 ```
 
-It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
+On Windows, double-clicking `start.cmd` does both. It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
 
 | Command | What it does |
 | --- | --- |
+| `npm start` | Build the app and run the server |
 | `npm run dev` | Server and app with hot reload |
 | `npm test` | Run the tests |
 | `npm run typecheck` | Type-check every package |

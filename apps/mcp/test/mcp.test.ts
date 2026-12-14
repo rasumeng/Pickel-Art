@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -14,6 +14,7 @@ import { StudioApi } from "../src/api.ts";
 import { createServer } from "../src/server.ts";
 
 let dir: string;
+let project: string;
 let client: Client;
 let stop: () => Promise<void>;
 
@@ -27,7 +28,9 @@ beforeAll(async () => {
   const api = new StudioApi(`http://127.0.0.1:${(http.address() as AddressInfo).port}`);
 
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await createServer(api).connect(a);
+  project = path.join(dir, "my-app");
+  await mkdir(project);
+  await createServer(api, project).connect(a);
   client = new Client({ name: "test", version: "0" });
   await client.connect(b);
   stop = async () => {
@@ -125,5 +128,39 @@ describe("pickel-art MCP server", () => {
     expect((await readdir(path.join(dir, "exports"))).sort()).toEqual(
       ["hero-2x.gif", "hero-frame2-4x.png", "hero-sheet.json", "hero-sheet.png"],
     );
+  });
+
+  it("saves exports into the current project, and refuses to replace a different file", async () => {
+    const sheet = { canvas: "Hero", format: "sheet", save_to: "public/sprites" };
+    expect((await call("export_art", sheet)).isError).toBeFalsy();
+    const sprites = path.join(project, "public", "sprites");
+    expect((await readdir(sprites)).sort()).toEqual(["hero-sheet.json", "hero-sheet.png"]);
+    const png = await readFile(path.join(sprites, "hero-sheet.png"));
+    expect(png.equals(await readFile(path.join(dir, "exports", "hero-sheet.png")))).toBe(true);
+    expect((await call("export_art", sheet)).isError).toBeFalsy(); // same contents
+
+    await writeFile(path.join(sprites, "hero-sheet.json"), "mine");
+    await rm(path.join(sprites, "hero-sheet.png"));
+    const refused = await call("export_art", sheet);
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("overwrite: true");
+    expect(await readdir(sprites)).toEqual(["hero-sheet.json"]); // neither file was written
+    expect(await readFile(path.join(sprites, "hero-sheet.json"), "utf8")).toBe("mine");
+
+    expect((await call("export_art", { ...sheet, overwrite: true })).isError).toBeFalsy();
+    expect((await readFile(path.join(sprites, "hero-sheet.png"))).equals(png)).toBe(true);
+    expect(await readFile(path.join(sprites, "hero-sheet.json"), "utf8")).toContain("Pickel Art");
+  });
+
+  it("refuses to save outside the current project", async () => {
+    const outside = path.join(dir, "outside");
+    await mkdir(outside);
+    await symlink(outside, path.join(project, "link"), "junction");
+    for (const save_to of ["../outside", outside, "link", "link/new"]) {
+      const res = await call("export_art", { canvas: "Hero", format: "png", save_to, overwrite: true });
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain("outside the project");
+    }
+    expect(await readdir(outside)).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "concurrently -n server,web -c blue,magenta \"npm:dev -w @pickel/server\" \"npm:dev -w @pickel/web\"",
     "build": "npm run build -w @pickel/web",
+    "prestart": "npm run build",
     "start": "npm run start -w @pickel/server",
     "typecheck": "npm run typecheck --workspaces",
     "test": "vitest run"

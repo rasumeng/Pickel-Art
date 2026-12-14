@@ -5,17 +5,14 @@
 - [Projects and the marketplace](#projects-and-the-marketplace)
 - [Drawing](#drawing)
 - [Drawing with Claude](#drawing-with-claude)
+- [Use your art in another app](#use-your-art-in-another-app)
 - [Animation and export](#animation-and-export)
 
 ## Run it on your PC
 
-Needs Node 22 or newer. The commands are for Windows PowerShell.
+Needs Node 22 or newer. Double-click `start.cmd` in this folder. It installs what's missing, builds the iPad app, shows your iPad address and starts the studio server on http://127.0.0.1:4321. Keep the window open while you draw, and press Ctrl+C in it to stop.
 
-```powershell
-npm install
-npm run build   # build the iPad app
-npm start       # studio server on http://127.0.0.1:4321
-```
+To do the same by hand, run `npm install` once, then `npm start`.
 
 Everything is saved under `%USERPROFILE%\Documents\PickelArt`. Change that with the `PICKEL_DATA_DIR` environment variable.
 
@@ -32,6 +29,7 @@ The server only listens on localhost by default. The easy, secure way in from th
    tailscale serve --bg 4321      # or 5173 while using `npm run dev`
    ```
    It prints a URL like `https://your-pc.tailXXXX.ts.net`.
+   This is a one-time step: Tailscale remembers it after a restart.
 4. Open that URL in Safari on the iPad, tap **Share > Add to Home Screen**.
 
 Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; npm start`, then open `http://<pc-ip>:4321` on the iPad. Anyone on that network can then open and edit your art.
@@ -60,7 +58,7 @@ Keyboard (PC or iPad keyboard): **B** pencil, **E** eraser, **G** fill, **I** pi
 
 ## Drawing with Claude
 
-The studio server must be running (`npm start`). Then:
+The studio server must be running (`start.cmd`). Then:
 
 - **Inside this repo:** the included `.mcp.json` registers the server automatically. Open Claude Code in this folder and approve the `pickel-art` server when asked.
 - **From anywhere:** register it once for your user (use your real path):
@@ -77,9 +75,32 @@ Check it with `/mcp` in Claude Code. Then ask things like *"look at the Idle can
 | `draw_pixels`, `draw_sprite`, `draw_shape`, `fill_area`, `clear_layer` | Draw |
 | `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette` | Change the canvas's structure |
 | `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template` | Reuse art |
-| `export_art` | Export to files |
+| `export_art` | Export to files, or into the app you're working on |
 
 If the studio server runs on a different port, set `PICKEL_URL` (for example `http://127.0.0.1:5000`) in the MCP server's environment.
+
+## Use your art in another app
+
+With Pickel Art registered for your user (see above), Claude Code can reach your art from any repo:
+
+1. Start Pickel Art and draw.
+2. Open a new Claude Code session in the app that needs the art.
+3. Ask for it by name and say where it goes: *"Get the Lamb canvas from my His Sheep project as a sprite sheet and save it in public/sprites, then use it on the home screen."*
+4. Review the new files with `git diff` or `git status`, and commit them with that app.
+
+To set a default folder for an app, add a line to the `CLAUDE.md` in its repo:
+
+```md
+Pixel art comes from the pickel-art MCP server. Save it in public/sprites at scale 1.
+```
+
+What happens underneath: Claude calls `export_art` with `save_to: "public/sprites"`. The studio server renders the canvas as it is right now, and the MCP server writes the files into the repo Claude Code was opened in.
+
+- **It stays in that repo.** A folder outside it is refused, including through a link.
+- **It doesn't replace work silently.** If a file with the same name has different contents, nothing is saved and Claude asks you first. This also happens when you've changed the drawing, so say "replace the old one" when you want an update.
+- **The art is a copy.** Your canvas stays in `Documents\PickelArt`, and the app keeps working when Pickel Art is off.
+
+Use scale 1 and let the app enlarge it. In CSS, `image-rendering: pixelated` keeps the pixels crisp.
 
 ## Animation and export
 
