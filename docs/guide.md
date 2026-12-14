@@ -84,7 +84,7 @@ If the studio server runs on a different port, set `PICKEL_URL` (for example `ht
 With Pickel Art registered for your user (see above), Claude Code can reach your art from any repo:
 
 1. Start Pickel Art and draw.
-2. Open Claude Code in the app that needs the art.
+2. Open a new Claude Code session in the app that needs the art.
 3. Ask for it by name and say where it goes: *"Get the Lamb canvas from my His Sheep project as a sprite sheet and save it in public/sprites, then use it on the home screen."*
 4. Review the new files with `git diff` or `git status`, and commit them with that app.
 

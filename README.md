@@ -34,6 +34,7 @@ flowchart LR
   claude["Claude Code"] <-- "MCP over stdio" --> mcp["MCP server"]
   mcp <-- "REST: ops" --> server
   server <--> disk[("Files on your PC")]
+  mcp -- "export_art: save_to" --> app["The app you're building"]
 ```
 
 Every edit, from a pencil stroke to moving a layer, is a small **op** defined once in `packages/shared`. The iPad, the server and Claude's tools all use the same ops, and that decision carries most of the design:
@@ -43,6 +44,7 @@ Every edit, from a pencil stroke to moving a layer, is a small **op** defined on
 - **Nothing half-saved.** Canvases are written to a temporary file and renamed into place. Saves of one canvas never overlap, and retries cover Windows briefly locking a file.
 - **PNG and GIF encoders written for this project.** The GIF encoder uses the art's exact colors whenever there are 255 or fewer, so exported pixels keep their color.
 - **Tools built for a model.** `view_canvas` returns an image and a character grid, so Claude can read exact pixels. A canvas name that matches more than one canvas is refused with a list, because guessing could draw over the wrong art.
+- **Only Claude's side writes to other repos.** The studio server, which the iPad can reach, only saves art, templates and exports in its own folder. The MCP server on the PC copies exports into the project Claude Code has open, after resolving links and checking every file first.
 
 | Package | What's in it |
 | --- | --- |
@@ -66,6 +68,7 @@ On Windows, double-clicking `start.cmd` does both. It runs in a desktop browser 
 
 | Command | What it does |
 | --- | --- |
+| `npm start` | Build the app and run the server |
 | `npm run dev` | Server and app with hot reload |
 | `npm test` | Run the tests |
 | `npm run typecheck` | Type-check every package |
