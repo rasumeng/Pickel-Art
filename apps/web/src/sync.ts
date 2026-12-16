@@ -30,16 +30,51 @@ export class SyncClient {
   private templateCache = new Map<string, Template>();
   doc: PixelDoc | null = null;
   lastError: string | null = null;
+  /** True once this session has reached the PC at least once. */
+  everConnected = false;
+  /** When the connection was last lost (or first attempted), for the "can't reach your PC" screen. */
+  offlineSince: number | null = Date.now();
 
   private socket: WebSocket | null = null;
   private docId: string | null = null;
   private listeners = new Set<Listener>();
   private retry = 0;
   private closed = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private hiddenAt: number | null = null;
   /** Bumped on every change so React can cheaply detect updates. */
   revision = 0;
 
   constructor(private readonly url = SyncClient.defaultUrl()) {
+    this.connect();
+    // Opening the home-screen app, or coming back to it, should connect right
+    // away instead of waiting out the retry backoff. iPadOS also freezes apps
+    // in the background, which can leave a socket that looks open but is dead,
+    // so after a while away we start a fresh connection.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        this.hiddenAt = Date.now();
+        return;
+      }
+      const away = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
+      this.hiddenAt = null;
+      this.reconnectNow(away > 20_000);
+    });
+    window.addEventListener("online", () => this.reconnectNow());
+    window.addEventListener("pageshow", (e) => e.persisted && this.reconnectNow(true));
+  }
+
+  /** Try the PC now. With force, drop a connection that may have gone stale. */
+  reconnectNow(force = false): void {
+    if (this.closed) return;
+    if (this.state === "online" && !force) return;
+    if (this.state === "connecting" && this.socket?.readyState === WebSocket.CONNECTING && !force) return;
+    this.retry = 0;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    const old = this.socket;
+    this.socket = null;
+    old?.close();
     this.connect();
   }
 
@@ -64,10 +99,17 @@ export class SyncClient {
     this.changed();
     const socket = new WebSocket(this.url);
     this.socket = socket;
+    // A PC that's off doesn't refuse the connection, it just never answers.
+    // Give up after a few seconds so the app can say so and try again.
+    const timeout = setTimeout(() => socket.readyState === WebSocket.CONNECTING && socket.close(), 6000);
+    socket.addEventListener("open", () => clearTimeout(timeout));
+    socket.addEventListener("close", () => clearTimeout(timeout));
 
     socket.onopen = () => {
       this.retry = 0;
       this.state = "online";
+      this.everConnected = true;
+      this.offlineSince = null;
       this.send({ type: "hello", clientName: "ipad" });
       if (this.docId) this.send({ type: "subscribe", docId: this.docId });
       void this.refreshTemplates();
@@ -77,9 +119,10 @@ export class SyncClient {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.state = "offline";
+      this.offlineSince ??= Date.now();
       this.changed();
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
-      setTimeout(() => this.connect(), delay);
+      this.retryTimer = setTimeout(() => this.connect(), delay);
     };
   }
 

@@ -4,6 +4,7 @@ import { groupProjects, uniqueName } from "../projects.ts";
 import { useSync } from "../useSync.ts";
 import { CanvasSheet } from "./CanvasSheet.tsx";
 import { Folder } from "./Folder.tsx";
+import { InstallHint } from "./InstallHint.tsx";
 import { NewCanvas } from "./NewCanvas.tsx";
 
 export function Home() {
@@ -21,6 +22,7 @@ export function Home() {
   return (
     <div className="page">
       <div>
+        <InstallHint />
         {latest ? (
           <>
             <section className="desk">
