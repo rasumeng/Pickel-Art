@@ -2,7 +2,11 @@
 
 # Pickel Art
 
+[![CI](https://github.com/rasumeng/Pickel-Art/actions/workflows/ci.yml/badge.svg)](https://github.com/rasumeng/Pickel-Art/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 A pixel art studio for the iPad that saves to your own PC and lets Claude draw on the same canvas with you, live.
+
+**Built with** TypeScript, React 19, Vite, Node, WebSockets, the Model Context Protocol and Vitest, as a four-package monorepo.
 
 ![Opening a project, then Claude's tools adding a halo and flowers to a pixel sheep while the canvas is open](docs/demo.gif)
 
@@ -14,7 +18,7 @@ My drawing app had no pixel brush. Instead of downloading another app, I wanted 
 
 ## What it does
 
-- **Draws like a native app.** Apple Pencil draws while fingers pan, zoom, and tap to undo. It installs to the home screen, opens even when the PC is off, and connects by itself when it's back.
+- **Draws like a native app.** Apple Pencil draws while fingers pan, zoom, and tap to undo. It installs to the home screen, opens even when the PC is off, and connects by itself when it's back. A Setup tab walks through installing it and checks the connection live.
 - **Keeps projects as folders.** Each project is a real folder on the PC, and in the app it takes its color from the art inside.
 - **Animates.** Layers, frames, onion skin and playback, with export to PNG, GIF or a sprite sheet with JSON for game engines.
 - **Puts art into your other apps.** While working in another repo, Claude can save a sprite straight into that app's asset folder. It can't write outside that project, and it won't replace a different file unless told to.
@@ -54,7 +58,7 @@ Every edit, from a pencil stroke to moving a layer, is a small **op** defined on
 | [`apps/web`](apps/web) | The iPad app: React 19, Vite, one `<canvas>`, plain CSS |
 | [`apps/mcp`](apps/mcp) | The MCP server Claude Code launches |
 
-TypeScript throughout. Vitest covers the ops and their inverses, the server over real HTTP and WebSocket connections, file storage, the GIF encoder, and the MCP tools end to end.
+TypeScript throughout. 34 Vitest tests cover the ops and their inverses, the server over real HTTP and WebSocket connections, file storage, the GIF encoder, and the MCP tools end to end. GitHub Actions type-checks, tests and builds every push and pull request.
 
 ## Try it
 
@@ -65,7 +69,7 @@ npm install
 npm start        # builds the app, then open http://127.0.0.1:4321
 ```
 
-On Windows, double-clicking `start.cmd` does both, and `autostart.cmd` makes it start at sign-in. It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
+On Windows, double-clicking `start.cmd` does both and shows a QR code for opening the app on an iPad, and `autostart.cmd` makes it start at sign-in. It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
 
 | Command | What it does |
 | --- | --- |
@@ -73,6 +77,10 @@ On Windows, double-clicking `start.cmd` does both, and `autostart.cmd` makes it 
 | `npm run dev` | Server and app with hot reload |
 | `npm test` | Run the tests |
 | `npm run typecheck` | Type-check every package |
+
+## Status
+
+A personal tool I use to make art for my own apps. It isn't hosted anywhere or published to an app store. I use it on Windows with an iPad. The server and app also run on macOS and Linux (CI runs on Linux), but `start.cmd` and `autostart.cmd` are Windows-only.
 
 ## Credits
 
