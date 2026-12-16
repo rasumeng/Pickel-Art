@@ -10,3 +10,8 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// Lets the home-screen app open when the PC can't be reached. See sw-template.js.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("Service worker not registered", err));
+}

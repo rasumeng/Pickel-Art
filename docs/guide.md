@@ -12,6 +12,8 @@
 
 Needs Node 22 or newer. Double-click `start.cmd` in this folder. It installs what's missing, builds the iPad app, shows your iPad address and starts the studio server on http://127.0.0.1:4321. Keep the window open while you draw, and press Ctrl+C in it to stop.
 
+**Start it automatically.** Double-click `autostart.cmd` once. It puts a shortcut to `start.cmd` in your Windows Startup folder, so Pickel Art starts, minimized, every time you sign in. Run it again to turn that off, or switch it off in Task Manager > Startup apps.
+
 To do the same by hand, run `npm install` once, then `npm start`.
 
 Everything is saved under `%USERPROFILE%\Documents\PickelArt`. Change that with the `PICKEL_DATA_DIR` environment variable.
@@ -31,6 +33,13 @@ The server only listens on localhost by default. The easy, secure way in from th
    It prints a URL like `https://your-pc.tailXXXX.ts.net`.
    This is a one-time step: Tailscale remembers it after a restart.
 4. Open that URL in Safari on the iPad, tap **Share > Add to Home Screen**.
+5. Open Pickel Art from the home screen. It connects to the PC by itself every time you open it.
+
+The same steps are in the app under **Setup**, with a live check of the connection.
+
+**When the PC can't be reached,** the home-screen app still opens, because a service worker keeps a copy of the app (never your art) on the iPad. It says whether the iPad is offline, the PC is off or asleep, or the PC is on but Pickel Art isn't running, and it connects as soon as it can.
+
+**Updating:** run `git pull` on the PC and restart Pickel Art. The iPad loads the new version the next time you open it.
 
 Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; npm start`, then open `http://<pc-ip>:4321` on the iPad. Anyone on that network can then open and edit your art.
 

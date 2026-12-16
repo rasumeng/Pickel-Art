@@ -14,7 +14,7 @@ My drawing app had no pixel brush. Instead of downloading another app, I wanted 
 
 ## What it does
 
-- **Draws like a native app.** Apple Pencil draws while fingers pan, zoom, and tap to undo. It installs to the home screen.
+- **Draws like a native app.** Apple Pencil draws while fingers pan, zoom, and tap to undo. It installs to the home screen, opens even when the PC is off, and connects by itself when it's back.
 - **Keeps projects as folders.** Each project is a real folder on the PC, and in the app it takes its color from the art inside.
 - **Animates.** Layers, frames, onion skin and playback, with export to PNG, GIF or a sprite sheet with JSON for game engines.
 - **Puts art into your other apps.** While working in another repo, Claude can save a sprite straight into that app's asset folder. It can't write outside that project, and it won't replace a different file unless told to.
@@ -44,6 +44,7 @@ Every edit, from a pencil stroke to moving a layer, is a small **op** defined on
 - **Nothing half-saved.** Canvases are written to a temporary file and renamed into place. Saves of one canvas never overlap, and retries cover Windows briefly locking a file.
 - **PNG and GIF encoders written for this project.** The GIF encoder uses the art's exact colors whenever there are 255 or fewer, so exported pixels keep their color.
 - **Tools built for a model.** `view_canvas` returns an image and a character grid, so Claude can read exact pixels. A canvas name that matches more than one canvas is refused with a list, because guessing could draw over the wrong art.
+- **An app that opens without its server.** The iPad loads the app from the PC, so a service worker keeps a copy of the app shell (never the art) on the iPad. Opened while the PC is away, it works out why (iPad offline, PC unreachable, or server down behind Tailscale) and reconnects when it can.
 - **Only Claude's side writes to other repos.** The studio server, which the iPad can reach, only saves art, templates and exports in its own folder. The MCP server on the PC copies exports into the project Claude Code has open, after resolving links and checking every file first.
 
 | Package | What's in it |
@@ -64,7 +65,7 @@ npm install
 npm start        # builds the app, then open http://127.0.0.1:4321
 ```
 
-On Windows, double-clicking `start.cmd` does both. It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
+On Windows, double-clicking `start.cmd` does both, and `autostart.cmd` makes it start at sign-in. It runs in a desktop browser too. To put it on an iPad, connect Claude or learn the gestures, see the [setup and user guide](docs/guide.md).
 
 | Command | What it does |
 | --- | --- |

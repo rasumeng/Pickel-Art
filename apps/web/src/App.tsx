@@ -1,9 +1,11 @@
-import { FolderOpen } from "lucide-react";
+import { CircleHelp, FolderOpen } from "lucide-react";
 import { useEffect } from "react";
+import { ConnectionScreen } from "./components/ConnectionScreen.tsx";
 import { Editor } from "./components/Editor.tsx";
 import { Home } from "./components/Home.tsx";
 import { Marketplace } from "./components/Marketplace.tsx";
 import { ProjectPage } from "./components/ProjectPage.tsx";
+import { SetupGuide } from "./components/SetupGuide.tsx";
 import { StatusPill } from "./components/StatusPill.tsx";
 import { projectHref } from "./projects.ts";
 import { getClient, useHash, useSync } from "./useSync.ts";
@@ -14,6 +16,7 @@ export function App() {
   const docId = /^#\/doc\/([a-z0-9_]+)$/.exec(hash)?.[1] ?? null;
   const project = /^#\/project\/(.+)$/.exec(hash)?.[1];
   const market = /^#\/market(?:\/(.+))?$/.exec(hash);
+  const setup = hash === "#/setup";
   useEffect(() => getClient().open(docId), [docId]);
 
   return (
@@ -23,11 +26,14 @@ export function App() {
           <a className="brand" href="#">
             <img src="/icon-192.png" alt="" /> Pickel Art
           </a>
-          <a className={docId || market ? "" : "current"} href="#">
+          <a className={docId || market || setup ? "" : "current"} href="#">
             Projects
           </a>
           <a className={market ? "current" : ""} href="#/market">
             Marketplace
+          </a>
+          <a className={setup ? "current" : ""} href="#/setup" aria-label="Setup guide">
+            <CircleHelp /> Setup
           </a>
         </nav>
         <div className="title">
@@ -49,7 +55,9 @@ export function App() {
         </div>
       )}
       <main className="content">
-        {docId ? (
+        {setup ? (
+          <SetupGuide />
+        ) : docId ? (
           <Editor />
         ) : project ? (
           <ProjectPage key={project} name={decodeURIComponent(project)} />
@@ -59,6 +67,7 @@ export function App() {
           <Home />
         )}
       </main>
+      {!setup && <ConnectionScreen />}
     </div>
   );
 }
