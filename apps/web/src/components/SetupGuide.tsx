@@ -50,12 +50,13 @@ export function SetupGuide() {
               Get Pickel Art: <code>git clone https://github.com/rasumeng/Pickel-Art</code>, or download the ZIP from GitHub and unzip it.
             </li>
             <li>
-              Double-click <code>start.cmd</code> in that folder. It installs what's missing, builds the app and starts the server.
+              Double-click <code>start.cmd</code> in that folder. It installs what's missing, builds the app, starts the server and shows a
+              QR code for the iPad.
               Check it works on the PC at <code>http://127.0.0.1:4321</code>.
             </li>
             <li>
               Double-click <code>autostart.cmd</code>. Pickel Art now starts by itself, in a minimized window, whenever you sign in to
-              Windows. Run it again to turn that off.
+              Windows. Run it again to turn that off. To see the iPad QR code again, run <code>node scripts/ipad-qr.mjs --popup</code>.
             </li>
             <li>
               Install <strong>Tailscale</strong> from tailscale.com and sign in. In the Tailscale admin console's DNS page, turn on{" "}
@@ -77,7 +78,10 @@ export function SetupGuide() {
           </h3>
           <ol>
             <li>Install the Tailscale app from the App Store, sign in with the same account, and turn it on.</li>
-            <li>Open your app's address from the PC's step 6 in Safari.</li>
+            <li>
+              On the PC, double-click <code>start.cmd</code>. It pops up a QR code: scan it with the iPad's Camera and tap the link. Or
+              type the address from step 6 into Safari.
+            </li>
             <li>
               Tap Share, then <strong>Add to Home Screen</strong>.
             </li>

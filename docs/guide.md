@@ -10,9 +10,9 @@
 
 ## Run it on your PC
 
-Needs Node 22 or newer. Double-click `start.cmd` in this folder. It installs what's missing, builds the iPad app, shows your iPad address and starts the studio server on http://127.0.0.1:4321. Keep the window open while you draw, and press Ctrl+C in it to stop.
+Needs Node 22 or newer. Double-click `start.cmd` in this folder. It installs what's missing, builds the iPad app, pops up a QR code for opening it on your iPad, and starts the studio server on http://127.0.0.1:4321. Keep the window open while you draw, and press Ctrl+C in it to stop.
 
-**Start it automatically.** Double-click `autostart.cmd` once. It puts a shortcut to `start.cmd` in your Windows Startup folder, so Pickel Art starts, minimized, every time you sign in. Run it again to turn that off, or switch it off in Task Manager > Startup apps.
+**Start it automatically.** Double-click `autostart.cmd` once. It puts a shortcut to `start.cmd` in your Windows Startup folder, so Pickel Art starts, minimized, every time you sign in. Started that way it doesn't pop up the QR code, but it's still printed in its window. Run `node scripts/ipad-qr.mjs --popup` to show it any time. Run it again to turn that off, or switch it off in Task Manager > Startup apps.
 
 To do the same by hand, run `npm install` once, then `npm start`.
 
@@ -32,7 +32,7 @@ The server only listens on localhost by default. The easy, secure way in from th
    ```
    It prints a URL like `https://your-pc.tailXXXX.ts.net`.
    This is a one-time step: Tailscale remembers it after a restart.
-4. Open that URL in Safari on the iPad, tap **Share > Add to Home Screen**.
+4. Double-click `start.cmd` and scan the QR code it pops up with the iPad's Camera (or type the URL into Safari). Then tap **Share > Add to Home Screen**.
 5. Open Pickel Art from the home screen. It connects to the PC by itself every time you open it.
 
 The same steps are in the app under **Setup**, with a live check of the connection.

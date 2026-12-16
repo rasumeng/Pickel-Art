@@ -5,9 +5,8 @@ cd /d "%~dp0"
 
 call npm install --no-audit --no-fund || (pause & exit /b 1)
 
-echo.
-echo iPad address, if Tailscale is set up:
-tailscale serve status 2>nul || echo   not set up yet, see docs\guide.md
-echo.
+rem QR code for the iPad, in this window. Opened by hand, it also pops up
+rem in a browser window. Started by autostart.cmd at sign-in, it doesn't.
+if /i "%~1"=="--autostart" (node scripts\ipad-qr.mjs) else (node scripts\ipad-qr.mjs --popup)
 
 call npm start || pause
