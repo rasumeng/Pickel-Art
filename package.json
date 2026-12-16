@@ -19,5 +19,8 @@
     "concurrently": "^10.1.0",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   }
 }
