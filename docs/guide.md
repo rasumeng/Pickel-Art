@@ -47,7 +47,7 @@ Quick LAN-only alternative (no HTTPS, fine for testing): `$env:HOST="0.0.0.0"; n
 
 A project is a folder of canvases. The home screen shows the project you touched last, your three most recent works, and your other projects. A folder takes its color from the art inside it. Open one to add canvases or rename it, or use the **...** button on a canvas to rename it or move it to another project.
 
-Each project is a real folder on your PC, with one file per canvas: `Documents\PickelArt\projects\His Sheep\Lamb.json`. With the server stopped you can rename those folders or move files between them, and the app follows. Canvases saved before this are moved into folders the first time the server starts.
+Each project is a real folder on your PC, with one file per canvas: `Documents\PickelArt\projects\His Sheep\Lamb.json`. With the server stopped you can rename those folders or move files between them, and the app follows.
 
 **Marketplace** has ready-made 16x16 art that ships with the app and, under **My templates**, everything you or Claude saved. Pick one to start a canvas from it, or stamp it onto an open canvas from the editor's **Templates** tab.
 
