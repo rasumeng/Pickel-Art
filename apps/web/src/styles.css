@@ -458,3 +458,17 @@ strong { font-weight: 600; }
 .guide-status li { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .guide-status .ok .lucide { color: var(--pickle); }
 .guide-status .todo .lucide { color: var(--danger); }
+
+/* Canvas size dialog */
+.resize-body { display: flex; gap: 20px; align-items: center; }
+.resize-fields { display: flex; flex-direction: column; gap: 14px; }
+.stepper { display: flex; gap: 6px; align-items: center; }
+.stepper input[type="number"] { width: 84px; text-align: center; }
+.stepper button { width: 44px; padding: 0; justify-content: center; }
+.resize-preview { position: relative; flex: 1; max-width: 240px; max-height: 240px; margin: 0 auto; }
+.resize-preview > * { position: absolute; top: 0; left: 0; }
+.resize-new { background: var(--checker); background-size: 12px 12px; }
+.resize-preview canvas { image-rendering: pixelated; opacity: 0.95; }
+.resize-cut { background: rgba(201, 216, 192, 0.8); }
+.resize-old { outline: 2px dashed var(--ink); outline-offset: -1px; pointer-events: none; }
+.warning-text { color: var(--warning); font-weight: 600; margin: 0; }

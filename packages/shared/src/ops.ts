@@ -1,6 +1,6 @@
 import { colorToRgba, isColor, normalizeColor, type Color } from "./color.ts";
 import { base64ToBytes, bytesToBase64 } from "./base64.ts";
-import { celKey, ensureCel, type Frame, type Layer, type PixelDoc } from "./doc.ts";
+import { celKey, ensureCel, validateSize, type Frame, type Layer, type PixelDoc } from "./doc.ts";
 
 /** One pixel write: [x, y, color]. `null` erases to transparent. */
 export type PixelWrite = [x: number, y: number, color: Color | null];
@@ -25,7 +25,12 @@ export type Op =
   | { type: "moveLayer"; layerId: string; index: number }
   | { type: "moveFrame"; frameId: string; index: number }
   /** Replace a whole cel. `data` is base64 RGBA, or null to clear it. */
-  | { type: "putCel"; frameId: string; layerId: string; data: string | null };
+  | { type: "putCel"; frameId: string; layerId: string; data: string | null }
+  /**
+   * Change the canvas size. The top-left corner stays put: rows and columns
+   * are added or cut on the bottom and right edges only.
+   */
+  | { type: "resize"; width: number; height: number };
 
 export class OpError extends Error {}
 
@@ -166,11 +171,33 @@ export function applyOp(doc: PixelDoc, op: Op): void {
       doc.cels.set(key, new Uint8ClampedArray(bytes.buffer));
       return;
     }
+    case "resize": {
+      try {
+        validateSize(op.width, op.height);
+      } catch (err) {
+        throw new OpError((err as Error).message);
+      }
+      if (op.width === doc.width && op.height === doc.height) return;
+      for (const [key, cel] of doc.cels) doc.cels.set(key, resizeCel(cel, doc.width, doc.height, op.width, op.height));
+      doc.width = op.width;
+      doc.height = op.height;
+      return;
+    }
     default: {
       const never: never = op;
       throw new OpError(`Unknown op ${JSON.stringify(never)}`);
     }
   }
+}
+
+/** Copy a cel into a new size, keeping the top-left corner where it is. */
+export function resizeCel(cel: Uint8ClampedArray, w: number, h: number, newW: number, newH: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(newW * newH * 4);
+  const rowBytes = Math.min(w, newW) * 4;
+  for (let y = 0; y < Math.min(h, newH); y++) {
+    out.set(cel.subarray(y * w * 4, y * w * 4 + rowBytes), y * newW * 4);
+  }
+  return out;
 }
 
 function celData(doc: PixelDoc, frameId: string, layerId: string): string | null {
@@ -261,5 +288,22 @@ export function invertOp(doc: PixelDoc, op: Op): Op[] {
       findFrame(doc, op.frameId);
       findLayer(doc, op.layerId);
       return [{ type: "putCel", frameId: op.frameId, layerId: op.layerId, data: celData(doc, op.frameId, op.layerId) }];
+    case "resize": {
+      try {
+        validateSize(op.width, op.height);
+      } catch (err) {
+        throw new OpError((err as Error).message);
+      }
+      // Size back first, then put every cel back whole, so pixels cut off the edge come back too.
+      const restore: Op[] = [{ type: "resize", width: doc.width, height: doc.height }];
+      const shrinks = op.width < doc.width || op.height < doc.height;
+      if (shrinks) {
+        for (const [key, cel] of doc.cels) {
+          const [frameId, layerId] = key.split(":") as [string, string];
+          restore.push({ type: "putCel", frameId, layerId, data: bytesToBase64(new Uint8Array(cel.buffer, cel.byteOffset, cel.byteLength)) });
+        }
+      }
+      return restore;
+    }
   }
 }

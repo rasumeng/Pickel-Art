@@ -79,6 +79,19 @@ describe("pickel-art MCP server", () => {
     expect(view.text).toContain("A=#ff0000ff");
   });
 
+  it("resizes a canvas from the bottom-right, keeping the art in place", async () => {
+    await call("create_canvas", { name: "Grow", width: 4, height: 4 });
+    await call("draw_pixels", { canvas: "Grow", pixels: [{ x: 0, y: 0, color: "#ff0000" }, { x: 3, y: 3, color: "#0000ff" }] });
+    const grown = await call("resize_canvas", { canvas: "Grow", width: 6, height: 5 });
+    expect(grown.text).toContain("from 4x4 to 6x5");
+    expect(JSON.parse((await call("get_canvas", { canvas: "Grow" })).text)).toMatchObject({ width: 6, height: 5 });
+    await call("resize_canvas", { canvas: "Grow", width: 3, height: 3 });
+    const view = await call("view_canvas", { canvas: "Grow" });
+    expect(view.text).toContain("3x3");
+    expect(view.text).toContain("A=#ff0000ff");
+    expect(view.text).not.toContain("#0000ff");
+  });
+
   it("draws shapes, fills, and reports helpful errors", async () => {
     await call("draw_shape", { canvas: "Hero", layer: "Layer 1", shape: "rect", x0: 0, y0: 0, x1: 7, y1: 7, color: "#000" });
     const filled = await call("fill_area", { canvas: "Hero", layer: "Layer 1", x: 1, y: 1, color: "#00ff00" });

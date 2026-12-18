@@ -18,7 +18,7 @@ My drawing app had no pixel brush. Instead of downloading another app, I wanted 
 - **Keeps projects as folders.** Each project is a real folder on the PC, and in the app it takes its color from the art inside.
 - **Animates.** Layers, frames, onion skin and playback, with export to PNG, GIF or a sprite sheet with JSON for game engines.
 - **Puts art into your other apps.** While working in another repo, Claude can save a sprite straight into that app's asset folder. It can't write outside that project, and it won't replace a different file unless told to.
-- **Shares the canvas with Claude.** 20 MCP tools let Claude look at a canvas, draw on its own layer, and save and reuse templates. Every change shows up on the iPad as it happens.
+- **Shares the canvas with Claude.** 21 MCP tools let Claude look at a canvas, draw on its own layer, and save and reuse templates. Every change shows up on the iPad as it happens.
 - **Comes with a marketplace.** 22 ready-made sprites and tiles, next to your own saved templates.
 
 | | |

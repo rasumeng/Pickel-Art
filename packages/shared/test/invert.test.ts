@@ -53,6 +53,41 @@ describe("invertOp", () => {
   });
 });
 
+describe("resize", () => {
+  const at = (doc: PixelDoc, f: string, l: string, x: number, y: number) =>
+    Array.from(doc.cels.get(`${f}:${l}`)!.subarray((y * doc.width + x) * 4, (y * doc.width + x) * 4 + 4));
+
+  it("grows on the bottom and right, keeping pixels where they were", () => {
+    const { doc, f, l } = setup();
+    applyOp(doc, { type: "resize", width: 8, height: 7 });
+    expect([doc.width, doc.height]).toEqual([8, 7]);
+    expect(at(doc, f, l, 0, 0)).toEqual([255, 0, 0, 255]);
+    expect(at(doc, f, l, 5, 5)).toEqual([0, 255, 0, 255]);
+    expect(at(doc, f, l, 7, 6)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("cuts only the bottom and right edges when shrinking", () => {
+    const { doc, f, l } = setup();
+    applyOp(doc, { type: "resize", width: 5, height: 6 });
+    expect(at(doc, f, l, 0, 0)).toEqual([255, 0, 0, 255]);
+    expect(doc.cels.get(`${f}:${l}`)!.length).toBe(5 * 6 * 4);
+  });
+
+  it("undoes a shrink with the cut pixels back", () => {
+    const { doc } = setup();
+    applyOp(doc, { type: "addFrame", frame: { id: "f2", durationMs: 50 }, copyFromFrameId: doc.frames[0]!.id });
+    roundTrip(doc, { type: "resize", width: 3, height: 4 });
+    roundTrip(doc, { type: "resize", width: 9, height: 2 });
+    roundTrip(doc, { type: "resize", width: 10, height: 10 });
+  });
+
+  it("rejects bad sizes", () => {
+    const { doc } = setup();
+    expect(() => applyOp(doc, { type: "resize", width: 0, height: 4 })).toThrow();
+    expect(() => applyOp(doc, { type: "resize", width: 4, height: 9999 })).toThrow();
+  });
+});
+
 describe("raster", () => {
   it("fills a contiguous region only", () => {
     const { doc, f, l } = setup();

@@ -14,6 +14,7 @@ import {
   Plus,
   RectangleHorizontal,
   Redo2,
+  Scaling,
   Slash,
   Square,
   SquareDashed,
@@ -52,11 +53,12 @@ interface Props {
   history: History;
   mirror: Mirror;
   setMirror: (m: Mirror) => void;
+  onResize: () => void;
 }
 
 export function Toolbar(props: Props) {
   const { doc, tool, setTool, color, setColor, filled, setFilled, showGrid, setShowGrid, history } = props;
-  const { lightBackdrop, setLightBackdrop, mirror, setMirror } = props;
+  const { lightBackdrop, setLightBackdrop, mirror, setMirror, onResize } = props;
   const inPalette = doc.palette.includes(color);
   const shapeTool = tool === "rect" || tool === "ellipse";
 
@@ -114,6 +116,9 @@ export function Toolbar(props: Props) {
           title="Mirror top and bottom (Shift+X)"
         >
           <FlipHorizontal2 />
+        </button>
+        <button onClick={onResize} title={`Canvas size: ${doc.width}×${doc.height} (adds or cuts on the bottom and right)`}>
+          <Scaling />
         </button>
       </div>
       <label className="custom-color" title="Pick any color">
