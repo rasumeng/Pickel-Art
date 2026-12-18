@@ -171,3 +171,31 @@ export function moveRegion(
   // Clear first, then paint, so overlapping old and new spots keep the moved pixels.
   return [...cleared, ...moved];
 }
+
+/** Which mirror lines are on: `x` mirrors left/right across the middle, `y` mirrors top/bottom. */
+export interface Mirror {
+  x: boolean;
+  y: boolean;
+}
+
+/** Each point plus its reflections across the canvas middle, without repeats. */
+export function mirrorPoints(points: Point[], width: number, height: number, mirror: Mirror): Point[] {
+  if (!mirror.x && !mirror.y) return points;
+  const seen = new Set<number>();
+  const out: Point[] = [];
+  const add = (x: number, y: number) => {
+    const k = y * width + x;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push([x, y]);
+  };
+  for (const [x, y] of points) {
+    const mx = width - 1 - x;
+    const my = height - 1 - y;
+    add(x, y);
+    if (mirror.x) add(mx, y);
+    if (mirror.y) add(x, my);
+    if (mirror.x && mirror.y) add(mx, my);
+  }
+  return out;
+}

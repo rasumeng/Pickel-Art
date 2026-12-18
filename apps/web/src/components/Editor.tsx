@@ -1,4 +1,4 @@
-import { clipRect, moveRegion, type Color, type Rect, type Template } from "@pickel/shared";
+import { clipRect, moveRegion, type Color, type Mirror, type Rect, type Template } from "@pickel/shared";
 import { Download, PanelBottom, PanelRight, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { History } from "../history.ts";
@@ -32,6 +32,7 @@ export function Editor() {
   const [playIndex, setPlayIndex] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [selection, setSelection] = useState<Rect | null>(null);
+  const [mirror, setMirror] = useState<Mirror>({ x: false, y: false });
 
   // Undo history is per document and per device.
   const history = useMemo(() => new History(sync), [sync, doc?.id]);
@@ -110,6 +111,8 @@ export function Editor() {
       } else if (!mod && e.key === " ") {
         e.preventDefault();
         setPlaying((p) => !p);
+      } else if (!mod && e.key.toLowerCase() === "x") {
+        setMirror((m) => (e.shiftKey ? { ...m, y: !m.y } : { ...m, x: !m.x }));
       } else if (!mod && e.key.toLowerCase() === "f") {
         setHidden((h) => (h.length ? [] : ["side", "timeline"]));
       } else if (!mod && TOOL_KEYS[e.key.toLowerCase()]) {
@@ -148,6 +151,8 @@ export function Editor() {
           localStorage.setItem(BACKDROP_KEY, light ? "light" : "dark");
         }}
         history={history}
+        mirror={mirror}
+        setMirror={setMirror}
       />
       <Stage
         doc={doc}
@@ -166,6 +171,7 @@ export function Editor() {
         onPickColor={setColor}
         selection={selection}
         setSelection={setSelection}
+        mirror={mirror}
       >
         {selection && !playing && (
           <>

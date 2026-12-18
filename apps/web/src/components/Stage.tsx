@@ -8,6 +8,8 @@ import {
   type Rect,
   floodFill,
   linePoints,
+  mirrorPoints,
+  type Mirror,
   pickColor,
   rectPoints,
   rgbaToColor,
@@ -45,6 +47,8 @@ interface Props {
   /** Playback in progress: show only, no drawing. */
   readOnly: boolean;
   onPickColor: (color: Color) => void;
+  /** Mirror lines: drawing on one side also draws on the other. */
+  mirror: Mirror;
   /** Boxed area for the select and move tools, or null. */
   selection: Rect | null;
   setSelection: (rect: Rect | null) => void;
@@ -113,7 +117,7 @@ function checker(a: string, b: string, cell: number): HTMLCanvasElement {
  * undoes, three-finger tap redoes.
  */
 export function Stage(props: Props) {
-  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor, selection, setSelection, children } = props;
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor, selection, setSelection, mirror, children } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // One offscreen canvas per frame drawn in a render: refilling a canvas that was
@@ -223,6 +227,24 @@ export function Stage(props: Props) {
       ctx.stroke();
     }
 
+    // Mirror lines through the middle of the canvas.
+    if ((mirror.x || mirror.y) && !readOnly) {
+      ctx.strokeStyle = css.getPropertyValue("--mirror-line") || "#ff3d8b";
+      ctx.lineWidth = Math.max(1, Math.round((w / cssW / view.zoom) * 2));
+      ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
+      ctx.beginPath();
+      if (mirror.x) {
+        ctx.moveTo(Math.round(w / 2), 0);
+        ctx.lineTo(Math.round(w / 2), h);
+      }
+      if (mirror.y) {
+        ctx.moveTo(0, Math.round(h / 2));
+        ctx.lineTo(w, Math.round(h / 2));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // Selection box, moving with the drag. Dashed black and white so it shows on any art.
     const sel = selection && dragOffset ? { ...selection, x: selection.x + dragOffset[0], y: selection.y + dragOffset[1] } : selection;
     if (sel && !readOnly) {
@@ -242,7 +264,7 @@ export function Stage(props: Props) {
       ctx.setLineDash([]);
       ctx.lineDashOffset = 0;
     }
-  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, lightBackdrop, onionSkin, readOnly, selection, dragOffset]);
+  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, lightBackdrop, onionSkin, readOnly, selection, dragOffset, mirror]);
 
   /** A copy of the document with the selected pixels shown at their dragged spot. */
   function draggedDoc(): PixelDoc | null {
@@ -357,6 +379,11 @@ export function Stage(props: Props) {
     return ellipsePoints(x0, y0, x1, y1, filled);
   }
 
+  /** Points plus their mirror images, when mirroring is on. */
+  function mirrored(points: Point[]): Point[] {
+    return mirrorPoints(points, doc.width, doc.height, live.current.mirror);
+  }
+
   /** Top-left corner that centers the stamp template on pixel p. */
   function stampOrigin(t: Template, p: Point): Point {
     return [p[0] - Math.floor(t.width / 2), p[1] - Math.floor(t.height / 2)];
@@ -392,7 +419,8 @@ export function Stage(props: Props) {
     }
     if (tool === "fill") {
       if (inBounds(p)) {
-        const pixels = floodFill(doc, frameId, layerId, p[0], p[1], color);
+        // Fill each mirrored spot, reading the cel before any of the fills land.
+        const pixels = mirrored([p]).flatMap(([x, y]) => floodFill(doc, frameId, layerId, x, y, color));
         if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
       }
       return;
@@ -412,7 +440,7 @@ export function Stage(props: Props) {
       case "eraser": {
         const from = d.last ?? p;
         const value = d.tool === "eraser" ? null : color;
-        for (const pt of linePoints(from[0], from[1], p[0], p[1])) if (inBounds(pt)) d.pending.push([pt[0], pt[1], value]);
+        for (const pt of mirrored(linePoints(from[0], from[1], p[0], p[1]))) if (inBounds(pt)) d.pending.push([pt[0], pt[1], value]);
         d.last = p;
         if (!d.raf) d.raf = requestAnimationFrame(flush);
         return;
@@ -442,7 +470,7 @@ export function Stage(props: Props) {
       }
       default:
         d.last = p;
-        setPreview(shapePoints(d, p).filter(inBounds).map(([x, y]) => [x, y, color]));
+        setPreview(mirrored(shapePoints(d, p)).filter(inBounds).map(([x, y]) => [x, y, color]));
     }
   }
 
@@ -483,7 +511,7 @@ export function Stage(props: Props) {
     } else if (d.tool === "line" || d.tool === "rect" || d.tool === "ellipse") {
       setPreview(null);
       const { color, frameId, layerId } = live.current;
-      const pixels: PixelWrite[] = shapePoints(d, d.last ?? d.start)
+      const pixels: PixelWrite[] = mirrored(shapePoints(d, d.last ?? d.start))
         .filter(inBounds)
         .map(([x, y]) => [x, y, color]);
       if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
