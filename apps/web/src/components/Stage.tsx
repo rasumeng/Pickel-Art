@@ -1,5 +1,11 @@
 import {
+  applyOp,
+  celKey,
   ellipsePoints,
+  moveRegion,
+  rectFromCorners,
+  clipRect,
+  type Rect,
   floodFill,
   linePoints,
   pickColor,
@@ -18,7 +24,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { History } from "../history.ts";
 import { compositeFrame } from "../render.ts";
 
-export type Tool = "pencil" | "eraser" | "fill" | "picker" | "line" | "rect" | "ellipse" | "stamp";
+export type Tool = "pencil" | "eraser" | "fill" | "picker" | "line" | "rect" | "ellipse" | "stamp" | "select" | "move";
 
 interface Props {
   doc: PixelDoc;
@@ -39,6 +45,9 @@ interface Props {
   /** Playback in progress: show only, no drawing. */
   readOnly: boolean;
   onPickColor: (color: Color) => void;
+  /** Boxed area for the select and move tools, or null. */
+  selection: Rect | null;
+  setSelection: (rect: Rect | null) => void;
   /** Extra buttons for the corner, next to the zoom. */
   children?: React.ReactNode;
 }
@@ -69,7 +78,10 @@ interface Gesture {
 interface Drawing {
   pointerId: number;
   pointerType: string;
-  tool: Tool;
+  /** "drag" is a select or move tool drag that carries the selected pixels. */
+  tool: Tool | "drag";
+  /** Area being dragged (drag only). */
+  region?: Rect;
   start: Point;
   last: Point | null;
   pending: PixelWrite[];
@@ -101,7 +113,7 @@ function checker(a: string, b: string, cell: number): HTMLCanvasElement {
  * undoes, three-finger tap redoes.
  */
 export function Stage(props: Props) {
-  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor, children } = props;
+  const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor, selection, setSelection, children } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // One offscreen canvas per frame drawn in a render: refilling a canvas that was
@@ -113,6 +125,8 @@ export function Stage(props: Props) {
   const viewRef = useRef(view);
   viewRef.current = view;
   const [preview, setPreview] = useState<PixelWrite[] | null>(null);
+  /** How far the selected pixels are being dragged right now. */
+  const [dragOffset, setDragOffset] = useState<Point | null>(null);
 
   const touches = useRef(new Map<number, TouchPoint>());
   const gesture = useRef<Gesture | null>(null);
@@ -183,7 +197,7 @@ export function Stage(props: Props) {
       });
       ctx.globalAlpha = 1;
     }
-    compositeFrame(doc, frameId, frameCanvas.current);
+    compositeFrame(draggedDoc() ?? doc, frameId, frameCanvas.current);
     ctx.drawImage(frameCanvas.current, 0, 0, w, h);
 
     if (preview) {
@@ -208,7 +222,41 @@ export function Stage(props: Props) {
       }
       ctx.stroke();
     }
-  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, lightBackdrop, onionSkin, readOnly]);
+
+    // Selection box, moving with the drag. Dashed black and white so it shows on any art.
+    const sel = selection && dragOffset ? { ...selection, x: selection.x + dragOffset[0], y: selection.y + dragOffset[1] } : selection;
+    if (sel && !readOnly) {
+      const x0 = Math.round(sel.x * px) + 0.5;
+      const y0 = Math.round(sel.y * px) + 0.5;
+      const bw = Math.round(sel.w * px) - 1;
+      const bh = Math.round(sel.h * px) - 1;
+      const lw = Math.max(1, Math.round(w / cssW / view.zoom * 1.5));
+      const dash = lw * 4;
+      ctx.lineWidth = lw;
+      ctx.setLineDash([dash, dash]);
+      ctx.strokeStyle = "#ffffff";
+      ctx.strokeRect(x0, y0, bw, bh);
+      ctx.lineDashOffset = dash;
+      ctx.strokeStyle = "#15281d";
+      ctx.strokeRect(x0, y0, bw, bh);
+      ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
+    }
+  }, [doc, revision, frameId, fit, view.zoom, preview, showGrid, lightBackdrop, onionSkin, readOnly, selection, dragOffset]);
+
+  /** A copy of the document with the selected pixels shown at their dragged spot. */
+  function draggedDoc(): PixelDoc | null {
+    const d = drawing.current;
+    if (!dragOffset || !d?.region) return null;
+    const pixels = moveRegion(doc, frameId, layerId, d.region, dragOffset[0], dragOffset[1]);
+    if (!pixels.length) return null;
+    const key = celKey(frameId, layerId);
+    const cels = new Map(doc.cels);
+    cels.set(key, new Uint8ClampedArray(doc.cels.get(key)!));
+    const copy = { ...doc, cels };
+    applyOp(copy, { type: "setPixels", frameId, layerId, pixels });
+    return copy;
+  }
 
   // ---- Coordinates ---------------------------------------------------------
   function stageCenter() {
@@ -225,6 +273,7 @@ export function Stage(props: Props) {
   }
 
   const inBounds = ([x, y]: Point) => x >= 0 && y >= 0 && x < doc.width && y < doc.height;
+  const inRect = ([x, y]: Point, r: Rect) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 
   /** Zoom to `zoom` keeping the screen point `at` fixed. */
   function zoomAbout(base: View, zoom: number, at: { x: number; y: number }, from = at): View {
@@ -331,6 +380,16 @@ export function Stage(props: Props) {
     const p = toPixel(e);
     const { tool, color, frameId, layerId, stamp } = live.current;
     if (tool === "stamp" && !stamp) return; // template still loading
+    if (tool === "select" || tool === "move") {
+      const { selection } = live.current;
+      const full: Rect = { x: 0, y: 0, w: doc.width, h: doc.height };
+      // Move drags the selection from anywhere (or the whole layer if nothing is boxed);
+      // Select drags it only when you start inside the box, and otherwise boxes a new area.
+      const region = tool === "move" ? (selection ?? full) : selection && inRect(p, selection) ? selection : null;
+      drawing.current = { pointerId: e.pointerId, pointerType: e.pointerType, tool: region ? "drag" : "select", region: region ?? undefined, start: p, last: p, pending: [], raf: 0 };
+      if (region) setDragOffset([0, 0]);
+      return;
+    }
     if (tool === "fill") {
       if (inBounds(p)) {
         const pixels = floodFill(doc, frameId, layerId, p[0], p[1], color);
@@ -364,6 +423,16 @@ export function Stage(props: Props) {
         if (t) setPreview(stampPreview(t, p));
         return;
       }
+      case "drag": {
+        d.last = p;
+        setDragOffset([p[0] - d.start[0], p[1] - d.start[1]]);
+        return;
+      }
+      case "select": {
+        d.last = p;
+        live.current.setSelection(rectFromCorners(d.start, p, doc.width, doc.height));
+        return;
+      }
       case "picker": {
         if (inBounds(p)) {
           const c = pickColor(doc, frameId, p[0], p[1]);
@@ -387,6 +456,19 @@ export function Stage(props: Props) {
       flush();
       drawing.current = null;
       history.end();
+    } else if (d.tool === "drag") {
+      setDragOffset(null);
+      const { frameId, layerId, selection, setSelection } = live.current;
+      const end = d.last ?? d.start;
+      const [dx, dy] = [end[0] - d.start[0], end[1] - d.start[1]];
+      const region = d.region!;
+      const pixels = moveRegion(doc, frameId, layerId, region, dx, dy);
+      if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
+      if (selection && (dx || dy)) setSelection(clipRect({ ...region, x: region.x + dx, y: region.y + dy }, doc.width, doc.height));
+    } else if (d.tool === "select") {
+      // A tap without a drag clears the box.
+      const end = d.last ?? d.start;
+      if (end[0] === d.start[0] && end[1] === d.start[1]) live.current.setSelection(null);
     } else if (d.tool === "stamp") {
       setPreview(null);
       const { stamp: t, frameId, layerId } = live.current;
@@ -414,6 +496,7 @@ export function Stage(props: Props) {
     if (d.raf) cancelAnimationFrame(d.raf);
     drawing.current = null;
     setPreview(null);
+    setDragOffset(null);
     if (d.tool === "pencil" || d.tool === "eraser") history.cancel();
   }
 
@@ -472,7 +555,7 @@ export function Stage(props: Props) {
     }
   }
 
-  const cursor = tool === "picker" ? "copy" : tool === "fill" ? "cell" : "crosshair";
+  const cursor = tool === "picker" ? "copy" : tool === "fill" ? "cell" : tool === "move" ? "move" : "crosshair";
 
   return (
     <div

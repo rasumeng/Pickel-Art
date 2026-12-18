@@ -112,3 +112,62 @@ export function pickColor(doc: PixelDoc, frameId: string, x: number, y: number):
   }
   return null;
 }
+
+/** A box of whole pixels: top-left corner plus size. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The box with corners a and b (inclusive), clipped to the canvas. Null if nothing is left. */
+export function rectFromCorners(a: Point, b: Point, width: number, height: number): Rect | null {
+  const l = Math.max(0, Math.min(a[0], b[0]));
+  const t = Math.max(0, Math.min(a[1], b[1]));
+  const r = Math.min(width - 1, Math.max(a[0], b[0]));
+  const btm = Math.min(height - 1, Math.max(a[1], b[1]));
+  if (l > r || t > btm) return null;
+  return { x: l, y: t, w: r - l + 1, h: btm - t + 1 };
+}
+
+/** `rect` clipped to the canvas, or null if none of it is on the canvas. */
+export function clipRect(rect: Rect, width: number, height: number): Rect | null {
+  return rectFromCorners([rect.x, rect.y], [rect.x + rect.w - 1, rect.y + rect.h - 1], width, height);
+}
+
+/**
+ * Writes that move the painted pixels inside `rect` by (dx, dy) on one cel.
+ * The old spot is cleared, and the moved pixels land on top of whatever is
+ * at the new spot. Transparent pixels in the box do not cover anything.
+ * Pixels moved off the canvas are dropped.
+ */
+export function moveRegion(
+  doc: PixelDoc,
+  frameId: string,
+  layerId: string,
+  rect: Rect,
+  dx: number,
+  dy: number,
+): PixelWrite[] {
+  if (dx === 0 && dy === 0) return [];
+  const cel = doc.cels.get(celKey(frameId, layerId));
+  if (!cel) return [];
+  const { width: w, height: h } = doc;
+  const hex = (n: number) => n.toString(16).padStart(2, "0");
+  const moved: PixelWrite[] = [];
+  const cleared: PixelWrite[] = [];
+  for (let y = Math.max(0, rect.y); y < Math.min(h, rect.y + rect.h); y++) {
+    for (let x = Math.max(0, rect.x); x < Math.min(w, rect.x + rect.w); x++) {
+      const o = (y * w + x) * 4;
+      if (cel[o + 3] === 0) continue;
+      cleared.push([x, y, null]);
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      moved.push([nx, ny, `#${hex(cel[o]!)}${hex(cel[o + 1]!)}${hex(cel[o + 2]!)}${hex(cel[o + 3]!)}`]);
+    }
+  }
+  // Clear first, then paint, so overlapping old and new spots keep the moved pixels.
+  return [...cleared, ...moved];
+}

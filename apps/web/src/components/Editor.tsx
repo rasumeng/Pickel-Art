@@ -1,6 +1,6 @@
-import type { Color, Template } from "@pickel/shared";
-import { Download, PanelBottom, PanelRight } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { clipRect, moveRegion, type Color, type Rect, type Template } from "@pickel/shared";
+import { Download, PanelBottom, PanelRight, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { History } from "../history.ts";
 import { useSync } from "../useSync.ts";
 import { LayersPanel } from "./LayersPanel.tsx";
@@ -31,6 +31,7 @@ export function Editor() {
   const [playing, setPlaying] = useState(false);
   const [playIndex, setPlayIndex] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [selection, setSelection] = useState<Rect | null>(null);
 
   // Undo history is per document and per device.
   const history = useMemo(() => new History(sync), [sync, doc?.id]);
@@ -39,6 +40,12 @@ export function Editor() {
   const layerId =
     doc && layerPick && doc.layers.some((l) => l.id === layerPick) ? layerPick : doc?.layers[doc.layers.length - 1]?.id;
   const frameId = doc && framePick && doc.frames.some((f) => f.id === framePick) ? framePick : doc?.frames[0]?.id;
+
+  // A boxed area belongs to one canvas, and to the select and move tools.
+  useEffect(() => setSelection(null), [doc?.id]);
+  useEffect(() => {
+    if (tool !== "select" && tool !== "move") setSelection(null);
+  }, [tool]);
 
   // Hold on to the layer we start on, so one Claude adds on top later doesn't catch our strokes.
   useEffect(() => {
@@ -56,11 +63,44 @@ export function Editor() {
     return () => clearTimeout(t);
   }, [playing, playIndex, doc, sync.revision]);
 
+  // Latest values for the key handler below.
+  const live = { doc, frameId, layerId, selection, history };
+  const liveRef = useRef(live);
+  liveRef.current = live;
+
+  /** Erase the painted pixels inside the box on the current layer. */
+  function clearSelection() {
+    const { doc, frameId, layerId, selection, history } = liveRef.current;
+    if (!doc || !frameId || !layerId || !selection) return;
+    // Moving everything off the canvas leaves only the erase writes.
+    const pixels = moveRegion(doc, frameId, layerId, selection, doc.width, 0);
+    if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
+  }
+
+  /** Arrow keys nudge the boxed pixels one pixel at a time. */
+  function nudge(dx: number, dy: number) {
+    const { doc, frameId, layerId, selection, history } = liveRef.current;
+    if (!doc || !frameId || !layerId || !selection) return;
+    const pixels = moveRegion(doc, frameId, layerId, selection, dx, dy);
+    if (pixels.length) history.do({ type: "setPixels", frameId, layerId, pixels });
+    setSelection(clipRect({ ...selection, x: selection.x + dx, y: selection.y + dy }, doc.width, doc.height));
+  }
+
   useEffect(() => {
+    const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") {
+      const hasSelection = liveRef.current.selection !== null;
+      if (hasSelection && e.key === "Escape") {
+        setSelection(null);
+      } else if (hasSelection && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        clearSelection();
+      } else if (hasSelection && arrows[e.key]) {
+        e.preventDefault();
+        nudge(...arrows[e.key]!);
+      } else if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) history.redo();
         else history.undo();
@@ -124,7 +164,19 @@ export function Editor() {
         onionSkin={onionSkin}
         readOnly={playing}
         onPickColor={setColor}
+        selection={selection}
+        setSelection={setSelection}
       >
+        {selection && !playing && (
+          <>
+            <button onClick={clearSelection} title="Erase the boxed area on this layer (Delete)">
+              <Trash2 />
+            </button>
+            <button onClick={() => setSelection(null)} title="Drop the box (Esc)">
+              <X />
+            </button>
+          </>
+        )}
         <button
           className={hidden.includes("side") ? "" : "selected"}
           aria-pressed={!hidden.includes("side")}
