@@ -5,6 +5,7 @@ import {
   Eraser,
   Grid3x3,
   Minus,
+  Move,
   PaintBucket,
   Pencil,
   Pipette,
@@ -13,6 +14,7 @@ import {
   Redo2,
   Slash,
   Square,
+  SquareDashed,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -27,6 +29,8 @@ const TOOLS: { id: Tool; icon: LucideIcon; label: string; key: string }[] = [
   { id: "line", icon: Slash, label: "Line", key: "L" },
   { id: "rect", icon: RectangleHorizontal, label: "Rectangle", key: "U" },
   { id: "ellipse", icon: Circle, label: "Ellipse", key: "O" },
+  { id: "select", icon: SquareDashed, label: "Select: box an area, then drag inside it to move it", key: "M" },
+  { id: "move", icon: Move, label: "Move: drag the boxed area (or the whole layer)", key: "V" },
 ];
 
 export const TOOL_KEYS: Record<string, Tool> = Object.fromEntries(TOOLS.map((t) => [t.key.toLowerCase(), t.id]));
