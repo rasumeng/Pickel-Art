@@ -15,6 +15,8 @@
   --checker-a: #4c4c4c;
   --checker-b: #555555;
   --grid-line: rgba(255, 255, 255, 0.12);
+  /* Dashed mirror line shown when symmetry drawing is on. */
+  --mirror-line: #ff4d94;
   --checker: repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%) 0 0 / 16px 16px;
   --display: "Jersey 10", monospace;
   color-scheme: light;

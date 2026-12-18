@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOp, celKey, createDoc, moveRegion, pickColor, rectFromCorners } from "../src/index.ts";
+import { applyOp, celKey, createDoc, mirrorPoints, moveRegion, pickColor, rectFromCorners } from "../src/index.ts";
 
 function setup() {
   const doc = createDoc({ name: "t", width: 8, height: 8 });
@@ -46,5 +46,17 @@ describe("moveRegion", () => {
     applyOp(doc, { type: "setPixels", frameId, layerId, pixels });
     expect(pickColor(doc, frameId, 5, 0)).toBe("#0000ffff");
     expect(doc.cels.has(celKey(frameId, layerId))).toBe(true);
+  });
+});
+
+describe("mirrorPoints", () => {
+  it("reflects across the middle of the canvas", () => {
+    expect(mirrorPoints([[1, 2]], 8, 6, { x: true, y: false })).toEqual([[1, 2], [6, 2]]);
+    expect(mirrorPoints([[1, 2]], 8, 6, { x: false, y: true })).toEqual([[1, 2], [1, 3]]);
+    expect(mirrorPoints([[1, 2]], 8, 6, { x: true, y: true })).toEqual([[1, 2], [6, 2], [1, 3], [6, 3]]);
+  });
+
+  it("skips repeats on the mirror line", () => {
+    expect(mirrorPoints([[2, 0], [2, 1]], 5, 5, { x: true, y: false })).toEqual([[2, 0], [2, 1]]);
   });
 });

@@ -1,8 +1,10 @@
-import { normalizeColor, type Color, type PixelDoc } from "@pickel/shared";
+import { normalizeColor, type Color, type Mirror, type PixelDoc } from "@pickel/shared";
 import {
   Circle,
   Contrast,
   Eraser,
+  FlipHorizontal2,
+  FlipVertical2,
   Grid3x3,
   Minus,
   Move,
@@ -48,11 +50,13 @@ interface Props {
   lightBackdrop: boolean;
   setLightBackdrop: (l: boolean) => void;
   history: History;
+  mirror: Mirror;
+  setMirror: (m: Mirror) => void;
 }
 
 export function Toolbar(props: Props) {
   const { doc, tool, setTool, color, setColor, filled, setFilled, showGrid, setShowGrid, history } = props;
-  const { lightBackdrop, setLightBackdrop } = props;
+  const { lightBackdrop, setLightBackdrop, mirror, setMirror } = props;
   const inPalette = doc.palette.includes(color);
   const shapeTool = tool === "rect" || tool === "ellipse";
 
@@ -93,6 +97,23 @@ export function Toolbar(props: Props) {
           title={lightBackdrop ? "Dark transparency background" : "Light transparency background"}
         >
           <Contrast />
+        </button>
+        <button
+          className={mirror.x ? "selected" : ""}
+          aria-pressed={mirror.x}
+          onClick={() => setMirror({ ...mirror, x: !mirror.x })}
+          title="Mirror left and right (X)"
+        >
+          {/* Lucide names these by the line, not the flip: this one has a vertical line. */}
+          <FlipVertical2 />
+        </button>
+        <button
+          className={mirror.y ? "selected" : ""}
+          aria-pressed={mirror.y}
+          onClick={() => setMirror({ ...mirror, y: !mirror.y })}
+          title="Mirror top and bottom (Shift+X)"
+        >
+          <FlipHorizontal2 />
         </button>
       </div>
       <label className="custom-color" title="Pick any color">
