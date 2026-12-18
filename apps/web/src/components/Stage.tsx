@@ -104,7 +104,10 @@ export function Stage(props: Props) {
   const { doc, revision, frameId, layerId, tool, color, filled, showGrid, history, lightBackdrop, stamp, onionSkin, readOnly, onPickColor, children } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // One offscreen canvas per frame drawn in a render: refilling a canvas that was
+  // just drawn from makes Safari lose the earlier draw.
   const frameCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
+  const onionCanvases = useRef([document.createElement("canvas"), document.createElement("canvas")]);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ zoom: 1, panX: 0, panY: 0 });
   const viewRef = useRef(view);
@@ -171,12 +174,13 @@ export function Stage(props: Props) {
         [doc.frames[i - 1]?.id, 0.3],
         [doc.frames[i + 1]?.id, 0.15],
       ];
-      for (const [id, alpha] of neighbors) {
-        if (!id) continue;
-        compositeFrame(doc, id, frameCanvas.current);
+      neighbors.forEach(([id, alpha], n) => {
+        if (!id) return;
+        const onion = onionCanvases.current[n]!;
+        compositeFrame(doc, id, onion);
         ctx.globalAlpha = alpha;
-        ctx.drawImage(frameCanvas.current, 0, 0, w, h);
-      }
+        ctx.drawImage(onion, 0, 0, w, h);
+      });
       ctx.globalAlpha = 1;
     }
     compositeFrame(doc, frameId, frameCanvas.current);
