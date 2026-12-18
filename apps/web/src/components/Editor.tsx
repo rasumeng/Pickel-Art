@@ -7,6 +7,7 @@ import { LayersPanel } from "./LayersPanel.tsx";
 import { Stage, type Tool } from "./Stage.tsx";
 import { TemplatesPanel } from "./TemplatesPanel.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
+import { ResizeDialog } from "./ResizeDialog.tsx";
 import { Timeline } from "./Timeline.tsx";
 import { TOOL_KEYS, Toolbar } from "./Toolbar.tsx";
 
@@ -31,6 +32,7 @@ export function Editor() {
   const [playing, setPlaying] = useState(false);
   const [playIndex, setPlayIndex] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [resizing, setResizing] = useState(false);
   const [selection, setSelection] = useState<Rect | null>(null);
   const [mirror, setMirror] = useState<Mirror>({ x: false, y: false });
 
@@ -42,8 +44,8 @@ export function Editor() {
     doc && layerPick && doc.layers.some((l) => l.id === layerPick) ? layerPick : doc?.layers[doc.layers.length - 1]?.id;
   const frameId = doc && framePick && doc.frames.some((f) => f.id === framePick) ? framePick : doc?.frames[0]?.id;
 
-  // A boxed area belongs to one canvas, and to the select and move tools.
-  useEffect(() => setSelection(null), [doc?.id]);
+  // A boxed area belongs to one canvas at one size, and to the select and move tools.
+  useEffect(() => setSelection(null), [doc?.id, doc?.width, doc?.height]);
   useEffect(() => {
     if (tool !== "select" && tool !== "move") setSelection(null);
   }, [tool]);
@@ -132,6 +134,7 @@ export function Editor() {
   return (
     <div className="editor" data-backdrop={lightBackdrop ? "light" : "dark"}>
       {exporting && <ExportDialog doc={doc} frameId={frameId} onClose={() => setExporting(false)} />}
+      {resizing && <ResizeDialog doc={doc} frameId={frameId} history={history} onClose={() => setResizing(false)} />}
       <Toolbar
         doc={doc}
         tool={tool}
@@ -153,6 +156,10 @@ export function Editor() {
         history={history}
         mirror={mirror}
         setMirror={setMirror}
+        onResize={() => {
+          setPlaying(false);
+          setResizing(true);
+        }}
       />
       <Stage
         doc={doc}

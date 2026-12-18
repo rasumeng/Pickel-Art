@@ -82,7 +82,7 @@ Check it with `/mcp` in Claude Code. Then ask things like *"look at the Idle can
 | `list_projects`, `create_canvas`, `get_canvas` | Find and start canvases |
 | `view_canvas` | See a frame as an image plus an exact pixel grid |
 | `draw_pixels`, `draw_sprite`, `draw_shape`, `fill_area`, `clear_layer` | Draw |
-| `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette` | Change the canvas's structure |
+| `add_layer`, `update_layer`, `add_frame`, `set_frame_duration`, `set_palette`, `resize_canvas` | Change the canvas's structure |
 | `save_template`, `list_templates`, `view_template`, `stamp_template`, `delete_template` | Reuse art |
 | `export_art` | Export to files, or into the app you're working on |
 

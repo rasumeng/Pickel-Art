@@ -432,6 +432,26 @@ export function createServer(api = new StudioApi(), projectDir = process.env.CLA
   );
 
   server.registerTool(
+    "resize_canvas",
+    {
+      title: "Resize canvas",
+      description:
+        "Change the size of an existing canvas. The top-left corner stays put: rows and columns are added or cut on the bottom and right edges only, in every frame and layer.",
+      inputSchema: {
+        canvas: canvasArg,
+        width: z.number().int().min(1).max(512),
+        height: z.number().int().min(1).max(512),
+      },
+    },
+    safe(async ({ canvas, width, height }) => {
+      const doc = await resolveDoc(canvas);
+      const was = `${doc.width}x${doc.height}`;
+      await api.applyOps(doc.id, [{ type: "resize", width, height }]);
+      return text(`Resized "${doc.name}" from ${was} to ${width}x${height} (anchored at the top-left).`);
+    }),
+  );
+
+  server.registerTool(
     "set_palette",
     {
       title: "Set palette",
